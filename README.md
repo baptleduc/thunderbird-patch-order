@@ -34,7 +34,7 @@ Change them in Settings > Add-ons > ⚙ > Manage Extension Shortcuts.
 ## Build
 
 ```
-rm -f patch-order.xpi && zip -r patch-order.xpi manifest.json *.html *.js icon.svg icons
+npm run build
 ```
 
 Then Settings > Add-ons > ⚙ > Install Add-on From File.

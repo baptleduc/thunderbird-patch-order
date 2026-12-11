@@ -29,8 +29,9 @@ the subject is `type(scope): description`.
 
 The type is `feat` for a new feature, `fix` for a bug fix, `test` for
 the tests, `docs` for the README and this guide, `refactor` for a change
-that neither fixes nor adds, `style` for formatting only, or `build` for
-packaging and development tools.
+that neither fixes nor adds, `style` for formatting only, `build` for
+packaging and development tools, `ci` for the GitHub workflows, or
+`chore` for the rest (`.gitignore`, `CODEOWNERS`).
 
 The scope is the part of the extension the commit changes: the name of
 the file without its extension (`popup`, `series`, `background`,

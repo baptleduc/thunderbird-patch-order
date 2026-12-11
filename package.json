@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test tests/",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "build": "rm -f patch-order.xpi && zip -qr patch-order.xpi manifest.json *.html *.js icon.svg icons"
   },
   "devDependencies": {
     "jsdom": "^26.0.0",
