@@ -1,4 +1,8 @@
+<img src="icon.svg" alt="Patch Order logo" width="96" align="right">
+
 # Patch Order
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/baptistelee)
 
 A Thunderbird / Betterbird extension for reading patch series from a mailing
 list in patch order (0/N, 1/N, ... N/N) instead of the order they arrived in.
