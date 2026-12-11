@@ -5,11 +5,12 @@ specific to coding agents.
 
 ## Layout
 
-- `series.js`: finding a series, its replies and versions. Shared by the
+- `src/`: the extension, packaged as is by `npm run build`.
+- `src/series.js`: finding a series, its replies and versions. Shared by the
   popup and the background page, loaded as plain scripts (no modules, its
   functions are globals), so it must not touch the DOM.
-- `popup.html`/`popup.js`, `background.js` (keyboard commands),
-  `options.html`/`options.js`, `manifest.json`.
+- `src/popup.html`/`popup.js`, `src/background.js` (keyboard commands),
+  `src/options.html`/`options.js`, `src/manifest.json`.
 - `tests/fake.js`: a fake of the Thunderbird `messenger` API over an
   in-memory mailbox; `tests/*.test.js` run the real scripts against it.
 - `.claude/` only links this file for Claude Code.
@@ -23,7 +24,7 @@ format:check` must pass. A fix or a feature comes with a test
   `docs/demo.gif` again in a real Thunderbird (needs sway, Xwayland, ffmpeg
   and python-xlib).
 - A new `messenger` call needs the fake in `tests/fake.js` to support it,
-  and may need a permission in `manifest.json`.
+  and may need a permission in `src/manifest.json`.
 - Never publish the extension (addons.thunderbird.net or elsewhere) or post
   anywhere shared without the human confirming first.
 

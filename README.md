@@ -1,4 +1,4 @@
-<p align="center"><img src="icon.svg" alt="Patch Order logo" width="96"></p>
+<p align="center"><img src="src/icon.svg" alt="Patch Order logo" width="96"></p>
 
 <h1 align="center">Patch Order</h1>
 

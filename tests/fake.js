@@ -9,8 +9,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 
-const ROOT = path.join(__dirname, '..');
-const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+// The extension, as packaged
+const SRC = path.join(__dirname, '..', 'src');
+const read = file => fs.readFileSync(path.join(SRC, file), 'utf8');
 
 // Two series of the same author, a v1 with replies and a v2 missing patch 2,
 // and the noise around them: another series with the same subject prefix,
