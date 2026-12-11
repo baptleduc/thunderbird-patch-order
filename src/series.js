@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>
-// Finding a patch series and its replies
+// Finding a patch series and its replies, shared by the popup and the
+// background script.
 
 // "[PATCH v4 3/7]" -> "PATCH v4", 3, 7. A single patch, "[PATCH v2]", has no
 // number: it is patch 1 of 1. As b4 does, "[RFC v2 1/3]" is a series too.
