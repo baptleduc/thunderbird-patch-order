@@ -29,6 +29,7 @@ async function main() {
   const sel = await displayedMessage(tab);
   if (!sel) return show('No message displayed.');
 
+  const { showReplyCount } = await messenger.storage.local.get({ showReplyCount: false });
   const series = await findSeries(sel);
   const { patches } = series;
   if (!patches.length) return show('Not a patch series.');
@@ -104,7 +105,13 @@ async function main() {
   };
 
   for (const p of patches) {
-    row(p.msg, p.msg.subject, 'patch', 0);
+    let info = '';
+    const count = p.replies.length;
+    if (showReplyCount && count) {
+      const unread = p.replies.filter(r => !r.read).length;
+      info = `  (${count} repl${count > 1 ? 'ies' : 'y'}${unread ? `, ${unread} new` : ''})`;
+    }
+    row(p.msg, p.msg.subject + info, 'patch', 0);
 
     // Review tags, once per person; on the cover they cover the series
     const seen = new Set();
