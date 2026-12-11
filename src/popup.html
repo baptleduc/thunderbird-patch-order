@@ -13,6 +13,17 @@
         padding: 8px 8px 4px;
         color: #666;
       }
+      #bar {
+        padding: 0 8px 6px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        justify-content: space-between;
+      }
+      button {
+        font: 12px sans-serif;
+        cursor: pointer;
+      }
       ol {
         list-style: none;
         margin: 0;
@@ -55,6 +66,7 @@
   </head>
   <body>
     <div id="status">Looking for the series…</div>
+    <div id="bar"></div>
     <ol id="list"></ol>
     <script src="series.js"></script>
     <script src="popup.js"></script>
