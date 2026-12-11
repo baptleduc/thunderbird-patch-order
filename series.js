@@ -97,7 +97,7 @@ async function findSeries(sel) {
         fromDate: new Date(base - 3600e3),
         toDate: new Date(base + 86400e3),
       };
-  const found = (await query(series, narrow)).filter(m => seriesKey(m.subject) === key);
+  const found = (await query(series, narrow)).filter(m => key && seriesKey(m.subject) === key);
   // Then keep what is threaded under the root (References/In-Reply-To), as b4
   // does: another series with the same subject prefix is left out
   const threaded = await Promise.all(
