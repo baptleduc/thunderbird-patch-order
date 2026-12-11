@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>
-// Finding a patch series
+// Finding a patch series and its replies
 
 // "[PATCH v4 3/7]" -> "PATCH v4", 3, 7. A single patch, "[PATCH v2]", has no
 // number: it is patch 1 of 1. As b4 does, "[RFC v2 1/3]" is a series too.
@@ -109,7 +109,7 @@ async function findSeries(sel) {
 
   // The subject may come without "Re: ", so a reply can look like its patch.
   // The patch is the first message of its number (it is sent before any
-  // reply to it).
+  // reply to it); the replies are placed by loadReplies.
   const byNum = new Map();
   for (const m of candidates) {
     const n = patchNum(m.subject);
@@ -119,6 +119,37 @@ async function findSeries(sel) {
   }
   const patches = [...byNum.values()].sort((a, b) => a.n - b.n);
   return Object.assign(series, { root, key, base, patches });
+}
+
+// Fill p.replies (with r.parent, the In-Reply-To) for each patch
+async function loadReplies(series) {
+  // A reply refers to the root or to a patch; some mailers only set
+  // In-Reply-To, so any of them will do
+  const thread = new Set([series.root, ...series.patches.map(p => p.msg.headerMessageId)]);
+  await Promise.all(
+    series.patches.map(async p => {
+      // A reply has the subject of the patch it answers
+      const found = (
+        await query(series, {
+          subject: p.msg.subject,
+          fromDate: new Date(series.base - 3600e3),
+        })
+      )
+        .filter(
+          r => r.headerMessageId !== p.msg.headerMessageId && seriesKey(r.subject) === series.key,
+        )
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+      const full = await Promise.all(found.map(fetchFull));
+      p.replies = [];
+      // A message with the same subject in another thread is not a reply
+      found.forEach((r, i) => {
+        const { parents } = full[i];
+        if (!parents.some(id => thread.has(id))) return;
+        r.parent = parents[parents.length - 1];
+        p.replies.push(r);
+      });
+    }),
+  );
 }
 
 async function openMessage(tab, id) {
