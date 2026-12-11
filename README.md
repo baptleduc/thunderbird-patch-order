@@ -4,10 +4,8 @@
 
 <p align="center"><a href="https://buymeacoffee.com/baptistelee"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-ffdd00?logo=buymeacoffee&amp;logoColor=black" alt="Buy me a coffee"></a></p>
 
-A Thunderbird / Betterbird extension for reading a patch series from a mailing
-list as a series: its patches in order (0/N, 1/N, ... N/N) rather than in the
-order they arrived in, the replies and review tags of each, and its other
-versions.
+A Thunderbird / Betterbird extension to simplify the reading of mailing-list
+patch series.
 
 > [!WARNING]
 > This project was vibe coded. I needed to read patch series in patch order in
