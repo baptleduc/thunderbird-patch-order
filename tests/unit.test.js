@@ -19,6 +19,7 @@ const ctx = loadScripts(['series.js', 'popup.js'], {
 const { seriesKey, patchNum, reviewTags } = ctx;
 const loreUrl = vm.runInContext('loreUrl', ctx);
 const nameOf = vm.runInContext('nameOf', ctx);
+const dateText = vm.runInContext('dateText', ctx);
 
 test('seriesKey is the same for every patch of a series', () => {
   assert.equal(seriesKey('[PATCH v4 3/7] x86: fix'), 'PATCH v4/7');
@@ -87,6 +88,14 @@ test('nameOf keeps the name of an author', () => {
   assert.equal(nameOf('"Doe, Jane" <jane@example.com>'), 'Doe, Jane');
   assert.equal(nameOf('<bare@example.com>'), '<bare@example.com>');
   assert.equal(nameOf('bare@example.com'), 'bare@example.com');
+});
+
+// 15:04:05, whatever the separators of the locale
+const date = new Date(2026, 0, 2, 15, 4, 5);
+
+test('dateText has no seconds, unless set', () => {
+  assert.doesNotMatch(dateText(date, {}), /04\D05/);
+  assert.match(dateText(date, { showSeconds: true }), /04\D05/);
 });
 
 test('the popup says when no message is displayed', () => {

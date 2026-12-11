@@ -261,6 +261,20 @@ test('popup: the number of replies, when the setting is on', async () => {
   assert.equal(labels[0], '[PATCH 0/2] foo: add bar');
 });
 
+test('popup: the seconds of the reply dates, only when the setting is on', async () => {
+  const jane = ({ labels }) => labels.find(l => l.startsWith('↳ Jane Doe'));
+  const date = new Date('2026-01-01T11:00:00Z');
+  const minutes = date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  assert.equal(jane(await popup('p1@x')), `↳ Jane Doe · ${minutes}`);
+  assert.match(jane(await popup('p1@x', { settings: { showSeconds: true } })), /00\D00\b/);
+});
+
 test('popup: a message that is not a patch', async () => {
   const fake = fakeMessenger(
     [
@@ -332,6 +346,7 @@ test('options: the checkboxes show and save the settings', async () => {
   const all = doc.getElementById('allFolders');
   assert.equal(all.checked, false);
   assert.equal(doc.getElementById('showReplyCount').checked, true);
+  assert.equal(doc.getElementById('showSeconds').checked, false);
 
   all.click();
   await settle();
