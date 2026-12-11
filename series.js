@@ -76,12 +76,25 @@ async function query(series, info) {
 async function findSeries(sel) {
   const { allFolders } = await messenger.storage.local.get({ allFolders: false });
   const series = { folderId: sel.folder.id, allFolders };
-  // The series root is the cover letter, or patch 1 without one
-  const root = (await fetchFull(sel)).parents[0] || sel.headerMessageId;
-  const [rootMsg] = await query(series, { headerMessageId: root });
+  // The series root is the cover letter, or patch 1 without one: the oldest
+  // parent of the same series. A v2 sent in reply to the v1 cover letter
+  // (git send-email --in-reply-to) has v1 messages as parents too.
+  // ponytail: a parent not in the searched folders is taken as the root
+  const want = seriesKey(sel.subject);
+  let root = sel.headerMessageId;
+  let rootMsg = sel;
+  for (const id of (await fetchFull(sel)).parents) {
+    const [m] = await query(series, { headerMessageId: id });
+    if (!m || !want || seriesKey(m.subject) === want) {
+      root = id;
+      rootMsg = m;
+      break;
+    }
+  }
 
   const base = new Date(rootMsg ? rootMsg.date : sel.date).getTime();
-  const key = seriesKey((rootMsg || sel).subject);
+  // A reply whose subject was edited has no key: take the root's
+  const key = want || (rootMsg && seriesKey(rootMsg.subject));
 
   // The API cannot search by References, so first narrow the search cheaply
   // to the messages of the root's sender, from the root on, with the same
@@ -101,7 +114,7 @@ async function findSeries(sel) {
   // Then keep what is threaded under the root (References/In-Reply-To), as b4
   // does: another series with the same subject prefix is left out
   const threaded = await Promise.all(
-    found.map(async m => m.headerMessageId === root || (await fetchFull(m)).parents[0] === root),
+    found.map(async m => m.headerMessageId === root || (await fetchFull(m)).parents.includes(root)),
   );
   const candidates = found.filter((m, i) => threaded[i]);
 

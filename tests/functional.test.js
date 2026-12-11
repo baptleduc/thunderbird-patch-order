@@ -95,6 +95,30 @@ test('versions: v1 and v2 find each other', async () => {
   eq(ids((await series('q1@x')).versions), ['c1@x']);
 });
 
+test('versions: a v2 sent in reply to the v1 cover letter is a series of its own', async () => {
+  // git send-email --in-reply-to=<v1 cover>
+  const mails = mailbox();
+  for (const m of mails) {
+    if (m.headerMessageId === 'c2@x') m.references = ['c1@x'];
+    if (m.headerMessageId === 'q1@x') m.references = ['c1@x', 'c2@x'];
+  }
+  for (const from of ['c2@x', 'q1@x']) {
+    const { s, versions } = await series(from, {}, mails);
+    assert.equal(s.root, 'c2@x', from);
+    eq(
+      s.patches.map(p => p.msg.headerMessageId),
+      ['c2@x', 'q1@x'],
+      from,
+    );
+    eq(ids(versions), ['c1@x'], from);
+  }
+  const { s } = await series('p1@x', {}, mails);
+  eq(
+    s.patches.map(p => p.msg.headerMessageId),
+    ['c1@x', 'p1@x', 'p2@x'],
+  );
+});
+
 test('folders: only the folder of the message, unless all folders are searched', async () => {
   const mails = mailbox();
   for (const m of mails) if (m.headerMessageId === 'r1@x') m.folder = 'reviews';
