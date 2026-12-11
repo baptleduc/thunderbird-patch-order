@@ -3,6 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <style>
+      :root {
+        color-scheme: light dark;
+      }
       body {
         font: message-box;
         font-size: 14px;
@@ -32,6 +35,17 @@
       #saved {
         color: #2a7a2a;
         visibility: hidden;
+      }
+      @media (prefers-color-scheme: dark) {
+        fieldset {
+          border-color: #555;
+        }
+        p {
+          color: #aaa;
+        }
+        #saved {
+          color: #7c7;
+        }
       }
     </style>
   </head>
