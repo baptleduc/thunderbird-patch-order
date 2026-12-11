@@ -16,7 +16,8 @@ specific to coding agents.
 
 ## Changes
 
-- Run `npm test` after any change. A fix or a feature comes with a test
+- Run `npm run format` then `npm test` after any change; `npm run
+format:check` must pass. A fix or a feature comes with a test
   that fails without it.
 - A new `messenger` call needs the fake in `tests/fake.js` to support it,
   and may need a permission in `manifest.json`.

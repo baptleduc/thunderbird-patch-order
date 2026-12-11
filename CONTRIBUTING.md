@@ -12,10 +12,11 @@ a change in behaviour, a patch is often the best way to show exactly
 what you mean, even if it is rough. It is much easier to discuss working
 code than a description.
 
-Run the tests before sending a change, and add a test for what it fixes
-or adds:
+Format the code with [Prettier](https://prettier.io/) and run the
+tests before sending a change, and add a test for what it fixes or adds:
 
     npm install
+    npm run format
     npm test
 
 ## Commit messages
@@ -28,7 +29,8 @@ the subject is `type(scope): description`.
 
 The type is `feat` for a new feature, `fix` for a bug fix, `test` for
 the tests, `docs` for the README and this guide, `refactor` for a change
-that neither fixes nor adds, or `build` for packaging.
+that neither fixes nor adds, `style` for formatting only, or `build` for
+packaging and development tools.
 
 The scope is the part of the extension the commit changes: the name of
 the file without its extension (`popup`, `series`, `background`,
