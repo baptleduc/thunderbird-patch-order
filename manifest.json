@@ -11,6 +11,23 @@
     }
   },
   "permissions": ["messagesRead", "accountsRead"],
+  "background": {
+    "scripts": ["series.js", "background.js"]
+  },
+  "commands": {
+    "next-patch": {
+      "suggested_key": {
+        "default": "Alt+Shift+Down"
+      },
+      "description": "Next patch of the series"
+    },
+    "prev-patch": {
+      "suggested_key": {
+        "default": "Alt+Shift+Up"
+      },
+      "description": "Previous patch of the series"
+    }
+  },
   "message_display_action": {
     "default_title": "Patch order",
     "default_label": "Patch order",
