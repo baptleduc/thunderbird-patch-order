@@ -347,9 +347,35 @@ test('options: the checkboxes show and save the settings', async () => {
   assert.equal(all.checked, false);
   assert.equal(doc.getElementById('showReplyCount').checked, true);
   assert.equal(doc.getElementById('showSeconds').checked, false);
+  assert.equal(doc.getElementById('clock').value, 'system');
 
   all.click();
   await settle();
   assert.equal(fake.store.allFolders, true);
   assert.equal(doc.getElementById('saved').style.visibility, 'visible');
+
+  const clock = doc.getElementById('clock');
+  clock.value = 'h12';
+  clock.dispatchEvent(new window.Event('change'));
+  await settle();
+  assert.equal(fake.store.clock, 'h12');
+});
+
+test('options: a saved clock is shown', async () => {
+  const fake = fakeMessenger([], { settings: { clock: 'h23' } });
+  const window = await openPage('options.html', fake.messenger);
+  assert.equal(window.document.getElementById('clock').value, 'h23');
+});
+
+test('popup: the reply dates use the clock of the settings', async () => {
+  const jane = ({ labels }) => labels.find(l => l.startsWith('↳ Jane Doe'));
+  const hour = new Date('2026-01-01T11:00:00Z').getHours();
+  assert.match(
+    jane(await popup('p1@x', { settings: { clock: 'h23' } })),
+    new RegExp(`\\b${String(hour).padStart(2, '0')}\\D00\\b`),
+  );
+  assert.match(
+    jane(await popup('p1@x', { settings: { clock: 'h12' } })),
+    new RegExp(`\\b${hour % 12 || 12}\\D00\\b`),
+  );
 });
