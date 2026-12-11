@@ -149,6 +149,23 @@ async function loadReplies(series) {
   );
 }
 
+// The same series sent as another version, found by the subject and sender
+// of its first message (the cover letter, or patch 1)
+async function findVersions(series) {
+  const first = series.patches[0];
+  const title = first.msg.subject.replace(/^.*?\]\s*/, '');
+  if (!title) return [];
+  const found = await query(series, { subject: title, author: first.msg.author });
+  const byKey = new Map();
+  for (const m of found) {
+    const key = seriesKey(m.subject);
+    if (!key || key === series.key || patchNum(m.subject) !== first.n) continue;
+    const prev = byKey.get(key);
+    if (!prev || new Date(m.date) < new Date(prev.date)) byKey.set(key, m);
+  }
+  return [...byKey.values()].sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+
 async function openMessage(tab, id) {
   if (tab.type === 'mail') await messenger.mailTabs.setSelectedMessages(tab.id, [id]);
   else await messenger.messageDisplay.open({ messageId: id, location: 'tab' });

@@ -6,6 +6,18 @@ function show(text) {
 
 const nameOf = author => author.replace(/\s*<[^>]*>\s*$/, '').replace(/^"|"$/g, '') || author;
 
+function button(parent, text, title, onclick) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.title = title;
+  b.onclick = e => {
+    e.stopPropagation();
+    onclick();
+  };
+  parent.appendChild(b);
+  return b;
+}
+
 async function main() {
   const [tab] = await messenger.tabs.query({ active: true, currentWindow: true });
   const sel = await displayedMessage(tab);
@@ -24,7 +36,23 @@ async function main() {
       (missing.length ? ` (missing: ${missing.join(', ')})` : ''),
   );
 
-  await loadReplies(series);
+  const [versions] = await Promise.all([findVersions(series), loadReplies(series)]);
+
+  const bar = document.getElementById('bar');
+  // « previous version (left), next version » (right)
+  if (versions.length) {
+    const date = new Date(patches[0].msg.date);
+    const older = versions.filter(v => new Date(v.date) < date);
+    const newer = versions.filter(v => new Date(v.date) > date);
+    const nav = (text, v) => {
+      const b = button(bar, text, v ? v.subject : 'No other version', () =>
+        openMessage(tab, v.id).then(() => window.close()),
+      );
+      b.disabled = !v;
+    };
+    nav('«', older[older.length - 1]);
+    nav('»', newer[0]);
+  }
 
   const ol = document.getElementById('list');
   const row = (msg, text, cls, depth) => {
