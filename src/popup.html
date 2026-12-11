@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com> -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        font: 13px sans-serif;
+        margin: 0;
+        min-width: 480px;
+        max-width: 760px;
+      }
+      #status {
+        padding: 8px 8px 4px;
+        color: #666;
+      }
+      ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        padding: 4px 8px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+      }
+      li .label {
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      li:hover {
+        background: #e0e8f8;
+      }
+      li.current {
+        background: #dde6f5;
+      }
+      li.unread .label {
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="status">Looking for the series…</div>
+    <ol id="list"></ol>
+    <script src="series.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

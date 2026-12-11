@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Patch Series",
+  "version": "0.1",
+  "author": "Baptiste Le Duc",
+  "homepage_url": "https://github.com/baptleduc/thunderbird-patch-series",
+  "description": "Simplify the reading of mailing-list patch series.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "patch-series@etik.com",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "permissions": ["messagesRead", "accountsRead"],
+  "message_display_action": {
+    "default_title": "Patch series",
+    "default_label": "Patch series",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "64": "icons/icon-64.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "64": "icons/icon-64.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  }
+}
