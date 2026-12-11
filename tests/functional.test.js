@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>
+// Functional tests: the extension scripts against a fake mailbox
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { mailbox, fakeMessenger, loadScripts, openPage, settle, plain } = require('./fake');
+// Arrays made by the scripts have the prototypes of their context
+const eq = (actual, expected, msg) => assert.deepEqual(plain(actual), plain(expected), msg);
+
+// The series of the displayed message, with its replies and versions
+async function series(displayed, opts = {}, mails = mailbox()) {
+  const fake = fakeMessenger(mails, { displayed, ...opts });
+  const ctx = loadScripts(['series.js'], { messenger: fake.messenger });
+  const s = await ctx.findSeries(fake.byHeader(displayed));
+  await ctx.loadReplies(s);
+  const versions = await ctx.findVersions(s);
+  return { s, versions, fake };
+}
+const ids = msgs => msgs.map(m => m.headerMessageId);
+
+test('series: the patches in patch order, from any message of the series', async () => {
+  for (const from of ['c1@x', 'p1@x', 'p2@x', 'r1@x']) {
+    const { s } = await series(from);
+    assert.equal(s.root, 'c1@x', from);
+    assert.equal(s.key, 'PATCH/2', from);
+    eq(
+      s.patches.map(p => [p.n, p.msg.headerMessageId, p.total]),
+      [
+        [0, 'c1@x', 2],
+        [1, 'p1@x', 2],
+        [2, 'p2@x', 2],
+      ],
+      from,
+    );
+  }
+});
+
+test('series: another series with the same prefix is left out', async () => {
+  const { s } = await series('p1@x');
+  assert.ok(!s.patches.some(p => p.msg.headerMessageId === 'o1@x'));
+});
+
+test('series: a reply without "Re: " is not taken for its patch', async () => {
+  const { s } = await series('r3@x');
+  assert.equal(s.patches[1].msg.headerMessageId, 'p1@x');
+});
+
+test('series: without a cover letter, patch 1 is the root', async () => {
+  const mails = mailbox().filter(m => m.headerMessageId !== 'c2@x');
+  mails.push({
+    headerMessageId: 'q2@x',
+    subject: '[PATCH v2 2/2] foo: add bar',
+    author: 'Ann Author <ann@example.com>',
+    date: '2026-02-01T10:02:00Z',
+    references: ['q1@x'],
+  });
+  mails.find(m => m.headerMessageId === 'q1@x').references = undefined;
+  const { s } = await series('q2@x', {}, mails);
+  assert.equal(s.root, 'q1@x');
+  eq(
+    s.patches.map(p => p.n),
+    [1, 2],
+  );
+});
+
+test('replies: nested by In-Reply-To, other threads left out', async () => {
+  const { s } = await series('p1@x');
+  const [cover, p1, p2] = s.patches;
+  eq(ids(p1.replies), ['r1@x', 'r2@x', 'r3@x']);
+  eq(
+    p1.replies.map(r => r.parent),
+    ['p1@x', 'r1@x', 'p1@x'],
+  );
+  eq(ids(cover.replies), ['r4@x']);
+  eq(p2.replies, []);
+});
+
+test('replies: the review tags, quoted ones and other threads left out', async () => {
+  const { s } = await series('p1@x');
+  const [cover, p1, p2] = s.patches;
+  eq(
+    p1.tags.map(t => [t.type, t.name]),
+    [['R-b', 'Jane Doe']],
+  );
+  eq(
+    cover.tags.map(t => [t.type, t.name]),
+    [['A-b', 'Bob']],
+  );
+  eq(p2.tags, []);
+});
+
+test('versions: v1 and v2 find each other', async () => {
+  eq(ids((await series('p1@x')).versions), ['c2@x']);
+  eq(ids((await series('q1@x')).versions), ['c1@x']);
+});
+
+test('versions: a v2 sent in reply to the v1 cover letter is a series of its own', async () => {
+  // git send-email --in-reply-to=<v1 cover>
+  const mails = mailbox();
+  for (const m of mails) {
+    if (m.headerMessageId === 'c2@x') m.references = ['c1@x'];
+    if (m.headerMessageId === 'q1@x') m.references = ['c1@x', 'c2@x'];
+  }
+  for (const from of ['c2@x', 'q1@x']) {
+    const { s, versions } = await series(from, {}, mails);
+    assert.equal(s.root, 'c2@x', from);
+    eq(
+      s.patches.map(p => p.msg.headerMessageId),
+      ['c2@x', 'q1@x'],
+      from,
+    );
+    eq(ids(versions), ['c1@x'], from);
+  }
+  const { s } = await series('p1@x', {}, mails);
+  eq(
+    s.patches.map(p => p.msg.headerMessageId),
+    ['c1@x', 'p1@x', 'p2@x'],
+  );
+});
+
+test('versions: found when the list tags the subject', async () => {
+  const mails = mailbox();
+  for (const m of mails) m.subject = m.subject.replace(/^(Re: )?/, '$1[foo-devel] ');
+  const { s, versions } = await series('p1@x', {}, mails);
+  eq(
+    s.patches.map(p => p.n),
+    [0, 1, 2],
+  );
+  eq(ids(versions), ['c2@x']);
+});
+
+test('replies: a message that cannot be downloaded is left out, not fatal', async () => {
+  const mails = mailbox();
+  mails.find(m => m.headerMessageId === 'r1@x').offline = true;
+  const { s } = await series('p1@x', {}, mails);
+  eq(
+    s.patches.map(p => p.n),
+    [0, 1, 2],
+  );
+  eq(ids(s.patches[1].replies), ['r2@x', 'r3@x']);
+});
+
+test('folders: only the folder of the message, unless all folders are searched', async () => {
+  const mails = mailbox();
+  for (const m of mails) if (m.headerMessageId === 'r1@x') m.folder = 'reviews';
+  // A copy of patch 2 in Sent is the same message
+  mails.push({ ...mails.find(m => m.headerMessageId === 'p2@x'), folder: 'sent' });
+
+  let { s } = await series('p1@x', {}, mails);
+  eq(ids(s.patches[1].replies), ['r2@x', 'r3@x']);
+
+  ({ s } = await series('p1@x', { settings: { allFolders: true } }, mails));
+  eq(ids(s.patches[1].replies), ['r1@x', 'r2@x', 'r3@x']);
+  eq(
+    s.patches.map(p => p.n),
+    [0, 1, 2],
+  );
+});
+
+// The popup, as the user sees it
+async function popup(displayed, opts) {
+  const fake = fakeMessenger(mailbox(), { displayed, ...opts });
+  const window = await openPage('popup.html', fake.messenger);
+  const doc = window.document;
+  const rows = [...doc.querySelectorAll('#list li')];
+  return {
+    fake,
+    window,
+    doc,
+    rows,
+    status: doc.getElementById('status').textContent,
+    labels: rows.map(li => li.textContent.replace(/🔗$/, '')),
+    buttons: [...doc.querySelectorAll('#bar button')],
+  };
+}
+
+test('popup: the series, its replies and tags', async () => {
+  const { status, labels, rows } = await popup('r1@x');
+  assert.equal(status, '3 messages 🔗');
+  eq(
+    labels.map(l => l.replace(/ · .*/, '')),
+    [
+      '[PATCH 0/2] foo: add bar',
+      'A-b: Bob  (whole series)',
+      '↳ Bob',
+      '[PATCH 1/2] foo: add bar',
+      'R-b: Jane Doe',
+      '↳ Jane Doe',
+      '↳ Ann Author',
+      '↳ Ann Author',
+      '[PATCH 2/2] foo: add bar',
+    ],
+  );
+  const jane = rows[5];
+  assert.match(jane.className, /\breply\b.*\bcurrent\b.*\bunread\b/);
+  assert.equal(jane.style.paddingLeft, '28px');
+  assert.equal(rows[6].style.paddingLeft, '48px', 'the answer to Jane nests under her');
+  assert.equal(rows[7].style.paddingLeft, '28px');
+  assert.match(rows[8].className, /unread/);
+});
+
+test('popup: the missing patches of a series', async () => {
+  const { status } = await popup('q1@x');
+  assert.equal(status, '2 messages (missing: 2) 🔗');
+});
+
+test('popup: « and » step between versions', async () => {
+  let { buttons, fake, window } = await popup('p1@x');
+  eq(
+    buttons.map(b => [b.textContent, b.disabled]),
+    [
+      ['«', true],
+      ['»', false],
+    ],
+  );
+  buttons[1].click();
+  await settle();
+  eq(fake.calls.selected, [fake.idOf('c2@x')]);
+  assert.ok(window.closed);
+
+  ({ buttons } = await popup('q1@x'));
+  eq(
+    buttons.map(b => [b.textContent, b.disabled]),
+    [
+      ['«', false],
+      ['»', true],
+    ],
+  );
+});
+
+test('popup: a click opens the message, in the mail tab or a new tab', async () => {
+  let { rows, fake, window } = await popup('p1@x');
+  rows.at(-1).click();
+  await settle();
+  eq(fake.calls.selected, [fake.idOf('p2@x')]);
+  assert.ok(window.closed);
+
+  ({ rows, fake } = await popup('p1@x', { tabType: 'messageDisplay' }));
+  rows[0].click();
+  await settle();
+  eq(fake.calls.opened, [fake.idOf('c1@x')]);
+});
+
+test('popup: 🔗 opens lore in the browser, not the message', async () => {
+  const { doc, rows, fake } = await popup('p1@x');
+  doc.querySelector('#status a').click();
+  rows[3].querySelector('a.lore').click();
+  await settle();
+  eq(fake.calls.browser, ['https://lore.kernel.org/r/c1@x', 'https://lore.kernel.org/r/p1@x']);
+  eq(fake.calls.selected, []);
+});
+
+test('popup: the number of replies, when the setting is on', async () => {
+  let { labels } = await popup('p1@x', { settings: { showReplyCount: true } });
+  assert.equal(labels[0], '[PATCH 0/2] foo: add bar  (1 reply)');
+  assert.equal(labels[3], '[PATCH 1/2] foo: add bar  (3 replies, 1 new)');
+  assert.equal(labels[8], '[PATCH 2/2] foo: add bar');
+
+  ({ labels } = await popup('p1@x'));
+  assert.equal(labels[0], '[PATCH 0/2] foo: add bar');
+});
+
+test('popup: a message that is not a patch', async () => {
+  const fake = fakeMessenger(
+    [
+      {
+        headerMessageId: 'm@x',
+        subject: 'Lunch?',
+        author: 'Bob <bob@example.com>',
+        date: '2026-01-01',
+      },
+    ],
+    { displayed: 'm@x' },
+  );
+  const window = await openPage('popup.html', fake.messenger);
+  assert.equal(window.document.getElementById('status').textContent, 'Not a patch series.');
+});
+
+test('popup: a patch outside any folder, an .eml file opened from disk', async () => {
+  const fake = fakeMessenger(
+    [
+      {
+        headerMessageId: 'e@x',
+        subject: '[PATCH 1/2] foo: add bar',
+        author: 'Ann Author <ann@example.com>',
+        date: '2026-01-01',
+        folder: null,
+      },
+    ],
+    { displayed: 'e@x' },
+  );
+  const window = await openPage('popup.html', fake.messenger);
+  assert.equal(window.document.getElementById('status').textContent, 'Not a patch series.');
+});
+
+// The keyboard commands of the background script
+async function command(name, displayed, mails = mailbox()) {
+  const fake = fakeMessenger(mails, { displayed });
+  loadScripts(['series.js', 'background.js'], { messenger: fake.messenger });
+  const [listener] = fake.commandListeners;
+  await listener(name, fake.tab);
+  return fake.calls.selected.map(fake.headerOf);
+}
+
+test('background: next and previous patch', async () => {
+  eq(await command('next-patch', 'c1@x'), ['p1@x']);
+  eq(await command('next-patch', 'p1@x'), ['p2@x']);
+  eq(await command('prev-patch', 'p2@x'), ['p1@x']);
+  eq(await command('next-patch', 'r1@x'), ['p2@x'], 'from a reply');
+});
+
+test('background: nothing before the first or after the last patch', async () => {
+  eq(await command('prev-patch', 'c1@x'), []);
+  eq(await command('next-patch', 'p2@x'), []);
+});
+
+test('background: nothing from a reply whose subject was edited', async () => {
+  const mails = mailbox();
+  mails.push({
+    headerMessageId: 'r5@x',
+    subject: 'Re: what about bar?',
+    author: 'Bob <bob@example.com>',
+    date: '2026-01-01T16:00:00Z',
+    references: ['c1@x', 'p1@x'],
+  });
+  eq(await command('next-patch', 'r5@x', mails), []);
+  eq(await command('prev-patch', 'r5@x', mails), []);
+});
+
+test('background: an error is logged, not left unhandled', async () => {
+  const fake = fakeMessenger(mailbox(), { displayed: 'p1@x' });
+  fake.messenger.messageDisplay.getDisplayedMessages = async () => {
+    throw new Error('no display');
+  };
+  const errors = [];
+  loadScripts(['series.js', 'background.js'], {
+    messenger: fake.messenger,
+    console: { error: e => errors.push(e.message) },
+  });
+  await fake.commandListeners[0]('next-patch', fake.tab);
+  eq(errors, ['no display']);
+});
+
+test('options: the checkboxes show and save the settings', async () => {
+  const fake = fakeMessenger([], { settings: { showReplyCount: true } });
+  const window = await openPage('options.html', fake.messenger);
+  const doc = window.document;
+  const all = doc.getElementById('allFolders');
+  assert.equal(all.checked, false);
+  assert.equal(doc.getElementById('showReplyCount').checked, true);
+
+  all.click();
+  await settle();
+  assert.equal(fake.store.allFolders, true);
+  assert.equal(doc.getElementById('saved').style.visibility, 'visible');
+});
