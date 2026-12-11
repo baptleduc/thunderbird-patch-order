@@ -37,9 +37,16 @@ async function displayedMessage(tab) {
 }
 
 // Download a message for its parents (References then In-Reply-To, oldest
-// first, without <>) and its plain text
+// first, without <>) and its plain text. A message that cannot be downloaded
+// (IMAP offline) has neither, so one such reply does not fail the whole list.
 async function fetchFull(msg) {
-  const full = await messenger.messages.getFull(msg.id);
+  let full;
+  try {
+    full = await messenger.messages.getFull(msg.id);
+  } catch (e) {
+    console.error(e);
+    return { parents: [], text: '' };
+  }
   const h = full.headers;
   const raw = [...(h.references || []), ...(h['in-reply-to'] || [])].join(' ');
   const text = [];

@@ -156,6 +156,7 @@ function fakeMessenger(mails, { settings = {}, displayed, tabType = 'mail' } = {
       },
       async getFull(id) {
         const m = msgs.find(x => x.id === id);
+        if (m.offline) throw new Error('Message not downloaded');
         const headers = {};
         if (m.references) headers.references = [m.references.map(r => `<${r}>`).join(' ')];
         if (m.inReplyTo || m.references)

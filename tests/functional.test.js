@@ -130,6 +130,17 @@ test('versions: found when the list tags the subject', async () => {
   eq(ids(versions), ['c2@x']);
 });
 
+test('replies: a message that cannot be downloaded is left out, not fatal', async () => {
+  const mails = mailbox();
+  mails.find(m => m.headerMessageId === 'r1@x').offline = true;
+  const { s } = await series('p1@x', {}, mails);
+  eq(
+    s.patches.map(p => p.n),
+    [0, 1, 2],
+  );
+  eq(ids(s.patches[1].replies), ['r2@x', 'r3@x']);
+});
+
 test('folders: only the folder of the message, unless all folders are searched', async () => {
   const mails = mailbox();
   for (const m of mails) if (m.headerMessageId === 'r1@x') m.folder = 'reviews';
