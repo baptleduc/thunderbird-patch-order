@@ -61,10 +61,11 @@ function reviewTags(text) {
   return tags;
 }
 
-// Search the folder of the displayed message. A message found twice is
-// kept once.
+// Search the folder of the displayed message, or all folders when the
+// setting says so. A message filed in several folders (the list and Sent)
+// is kept once.
 async function query(series, info) {
-  info.folderId = series.folderId;
+  if (!series.allFolders) info.folderId = series.folderId;
   const seen = new Set();
   return (await listAll(await messenger.messages.query(info))).filter(
     m => !seen.has(m.headerMessageId) && seen.add(m.headerMessageId),
@@ -73,7 +74,8 @@ async function query(series, info) {
 
 // The patches of the series the message belongs to, in patch order
 async function findSeries(sel) {
-  const series = { folderId: sel.folder.id };
+  const { allFolders } = await messenger.storage.local.get({ allFolders: false });
+  const series = { folderId: sel.folder.id, allFolders };
   // The series root is the cover letter, or patch 1 without one
   const root = (await fetchFull(sel)).parents[0] || sel.headerMessageId;
   const [rootMsg] = await query(series, { headerMessageId: root });
