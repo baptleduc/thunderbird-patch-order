@@ -300,6 +300,20 @@ test('background: nothing from a reply whose subject was edited', async () => {
   eq(await command('prev-patch', 'r5@x', mails), []);
 });
 
+test('background: an error is logged, not left unhandled', async () => {
+  const fake = fakeMessenger(mailbox(), { displayed: 'p1@x' });
+  fake.messenger.messageDisplay.getDisplayedMessages = async () => {
+    throw new Error('no display');
+  };
+  const errors = [];
+  loadScripts(['series.js', 'background.js'], {
+    messenger: fake.messenger,
+    console: { error: e => errors.push(e.message) },
+  });
+  await fake.commandListeners[0]('next-patch', fake.tab);
+  eq(errors, ['no display']);
+});
+
 test('options: the checkboxes show and save the settings', async () => {
   const fake = fakeMessenger([], { settings: { showReplyCount: true } });
   const window = await openPage('options.html', fake.messenger);
