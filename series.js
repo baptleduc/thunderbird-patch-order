@@ -169,7 +169,9 @@ async function loadReplies(series) {
 // of its first message (the cover letter, or patch 1)
 async function findVersions(series) {
   const first = series.patches[0];
-  const title = first.msg.subject.replace(/^.*?\]\s*/, '');
+  // What follows "[PATCH ...]", even after a list tag: "[foo-devel] [PATCH 1/2]"
+  const prefix = PATCH_RE.exec(first.msg.subject);
+  const title = first.msg.subject.slice(prefix.index + prefix[0].length).trim();
   if (!title) return [];
   const found = await query(series, { subject: title, author: first.msg.author });
   const byKey = new Map();

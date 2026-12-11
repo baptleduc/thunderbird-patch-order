@@ -119,6 +119,17 @@ test('versions: a v2 sent in reply to the v1 cover letter is a series of its own
   );
 });
 
+test('versions: found when the list tags the subject', async () => {
+  const mails = mailbox();
+  for (const m of mails) m.subject = m.subject.replace(/^(Re: )?/, '$1[foo-devel] ');
+  const { s, versions } = await series('p1@x', {}, mails);
+  eq(
+    s.patches.map(p => p.n),
+    [0, 1, 2],
+  );
+  eq(ids(versions), ['c2@x']);
+});
+
 test('folders: only the folder of the message, unless all folders are searched', async () => {
   const mails = mailbox();
   for (const m of mails) if (m.headerMessageId === 'r1@x') m.folder = 'reviews';
