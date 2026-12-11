@@ -20,18 +20,26 @@ or adds:
 
 ## Commit messages
 
-Start the subject with the part of the extension the commit changes,
-followed by a colon:
+Follow [Conventional Commits](https://www.conventionalcommits.org/):
+the subject is `type(scope): description`.
 
-    popup: show the review tags given in the replies
+    feat(popup): show the review tags given in the replies
+    fix(series): find a v2 sent in reply to the v1 cover letter
 
-Use the name of the file without its extension (`popup`, `series`,
-`background`, `options`, `manifest`), `docs` for the README and this
-guide, `tests` for the tests, or `build` for packaging. When a commit
-touches several parts, use the one the change is about.
+The type is `feat` for a new feature, `fix` for a bug fix, `test` for
+the tests, `docs` for the README and this guide, `refactor` for a change
+that neither fixes nor adds, or `build` for packaging.
 
-Keep the subject short and in the imperative mood, and explain in the
-body why the change is needed, not only what it does.
+The scope is the part of the extension the commit changes: the name of
+the file without its extension (`popup`, `series`, `background`,
+`manifest`), or `settings` for the settings page (`options.html`,
+`options.js`). When a commit touches several parts, use the one the
+change is about: a new setting is `feat(settings)`, even though the
+popup reads it. Leave the scope out when no part fits (`docs:`,
+`test:`).
+
+Keep the description short, lower case and in the imperative mood, and
+explain in the body why the change is needed, not only what it does.
 
 ## How patches are reviewed
 

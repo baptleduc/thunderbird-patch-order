@@ -25,8 +25,9 @@ specific to coding agents.
 
 ## Commits
 
-- One logical change per commit, subject prefixed as CONTRIBUTING.md says
-  (`popup:`, `series:`, `tests:`, `docs:`...), body saying why.
+- One logical change per commit, subject in Conventional Commits form as
+  CONTRIBUTING.md says (`feat(popup):`, `fix(series):`, `test:`, `docs:`...),
+  body saying why.
 - Do not add `Signed-off-by`: only the human can certify the Developer
   Certificate of Origin. The human reviews the change and adds their own.
 - Add `Assisted-by: Claude:<model>` above the `Signed-off-by`, for example
