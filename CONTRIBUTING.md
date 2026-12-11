@@ -99,8 +99,15 @@ they cannot certify the DCO. Additionally, these trailers require an
 email address and AI agents typically use bogus addresses that
 interfere with workflows where valid contact information is expected.
 
-You do not need to add an `Assisted-by:` trailer for AI tools. If
-your patch already has one, you do not need to remove it.
+A commit written fully or partly with an AI tool must say so with an
+`Assisted-by:` trailer, naming the agent and the model, above your
+`Signed-off-by:`:
+
+    Assisted-by: Claude:claude-opus-5-5
+    Signed-off-by: Your Name <your.email@example.com>
+
+This follows the format of the Linux kernel: `AGENT_NAME:MODEL_VERSION`,
+optionally followed by the other tools used.
 
 The human contributor remains responsible for reviewing all AI-generated
 changes, ensuring correctness, and certifying the DCO via their own
