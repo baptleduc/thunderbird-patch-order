@@ -1,4 +1,8 @@
-# Patch Series
+<p align="center"><img src="src/icon.svg" alt="Patch Series logo" width="96"></p>
+
+<h1 align="center">Patch Series</h1>
+
+<p align="center"><a href="https://buymeacoffee.com/baptistelee"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-ffdd00?logo=buymeacoffee&amp;logoColor=black" alt="Buy me a coffee"></a></p>
 
 A Thunderbird / Betterbird extension to simplify the reading of mailing-list
 patch series.
