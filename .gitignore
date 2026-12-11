@@ -1,0 +1,8 @@
+# Dependencies installed by npm
+node_modules/
+
+# The package of the extension
+*.xpi
+
+# The Claude Code settings of each developer
+.claude/
