@@ -29,6 +29,9 @@
         gap: 6px;
         cursor: pointer;
       }
+      label + label {
+        margin-top: 6px;
+      }
       p {
         color: #666;
         margin: 4px 0 0 24px;
@@ -73,6 +76,14 @@
       <label>
         <input type="checkbox" id="showSeconds" />
         Show the seconds in the date of the replies
+      </label>
+      <label>
+        Clock
+        <select id="clock">
+          <option value="system" selected>As the system language does</option>
+          <option value="h23">24-hour (15:04)</option>
+          <option value="h12">12-hour (3:04 PM)</option>
+        </select>
       </label>
     </fieldset>
     <span id="saved">Saved</span>
