@@ -1,0 +1,33 @@
+# Agent guidelines for Patch Order
+
+Follow [CONTRIBUTING.md](CONTRIBUTING.md); this file only adds what is
+specific to coding agents.
+
+## Layout
+
+- `series.js`: finding a series, its replies and versions. Shared by the
+  popup and the background page, loaded as plain scripts (no modules, its
+  functions are globals), so it must not touch the DOM.
+- `popup.html`/`popup.js`, `background.js` (keyboard commands),
+  `options.html`/`options.js`, `manifest.json`.
+- `tests/fake.js`: a fake of the Thunderbird `messenger` API over an
+  in-memory mailbox; `tests/*.test.js` run the real scripts against it.
+- `.claude/` only links this file for Claude Code.
+
+## Changes
+
+- Run `npm test` after any change. A fix or a feature comes with a test
+  that fails without it.
+- A new `messenger` call needs the fake in `tests/fake.js` to support it,
+  and may need a permission in `manifest.json`.
+- Never publish the extension (addons.thunderbird.net or elsewhere) or post
+  anywhere shared without the human confirming first.
+
+## Commits
+
+- One logical change per commit, subject prefixed as CONTRIBUTING.md says
+  (`popup:`, `series:`, `tests:`, `docs:`...), body saying why.
+- Do not add `Signed-off-by`: only the human can certify the Developer
+  Certificate of Origin. The human reviews the change and adds their own.
+- Add `Assisted-by: Claude:<model>` above the `Signed-off-by`, for example
+  `Assisted-by: Claude:claude-opus-5-5`. No `Co-Authored-By`.
