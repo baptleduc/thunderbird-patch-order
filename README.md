@@ -5,26 +5,11 @@ list in patch order (0/N, 1/N, ... N/N) instead of the order they arrived in.
 
 > [!WARNING]
 > This project was vibe coded. I needed to read patch series in patch order in
-> my mail client, and wanted the tool more than the time to write it: an AI
+> my mail client, and wanted the tool more than the time to write it. An AI
 > coding assistant wrote the code, I directed and reviewed the changes.
 > Expect rough edges, and report them.
 
 ![Patch order in Thunderbird: the series in patch order, with its replies and reviews](docs/demo.gif)
-
-Open any message of a series (cover letter, patch or reply; `[PATCH]` or
-`[RFC]`) and click
-**Patch order** in the message header toolbar. The popup shows:
-
-- the patches of the series in order, with the numbers of any missing ones;
-- the replies to each patch, nested by In-Reply-To as b4 does, unread ones
-  in bold;
-- the Reviewed-by / Acked-by / Tested-by tags given in the replies;
-- « and » to jump to the previous or next version of the series (v1, v2...);
-- 🔗 links that open the series or a message on lore.kernel.org.
-
-A patch belongs to the series when its References lead to the cover letter
-(or to patch 1 without a cover letter), so series sent without threading
-(`git send-email --no-thread`) are not found.
 
 ## Keyboard
 
