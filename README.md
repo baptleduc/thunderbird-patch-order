@@ -9,6 +9,8 @@ list in patch order (0/N, 1/N, ... N/N) instead of the order they arrived in.
 > coding assistant wrote the code, I directed and reviewed the changes.
 > Expect rough edges, and report them.
 
+![Patch order in Thunderbird: the series in patch order, with its replies and reviews](docs/demo.gif)
+
 Open any message of a series (cover letter, patch or reply; `[PATCH]` or
 `[RFC]`) and click
 **Patch order** in the message header toolbar. The popup shows:
