@@ -6,6 +6,12 @@ function show(text) {
 
 const nameOf = author => author.replace(/\s*<[^>]*>\s*$/, '').replace(/^"|"$/g, '') || author;
 
+// Quote the Message-ID ('#', '?', '%'...) but keep '@', as b4 does
+const loreUrl = msgid =>
+  `https://lore.kernel.org/r/${encodeURIComponent(msgid).replace(/%40/g, '@')}`;
+
+const openLore = msgid => messenger.windows.openDefaultBrowser(loreUrl(msgid));
+
 function button(parent, text, title, onclick) {
   const b = document.createElement('button');
   b.textContent = text;
@@ -30,11 +36,22 @@ async function main() {
   const total = Math.max(...patches.map(p => p.total));
   const missing = [];
   for (let i = 1; i <= total; i++) if (!patches.some(p => p.n === i)) missing.push(i);
+  // "<n> messages 🔗", the link opening the series on lore in the browser
   const count = patches.length;
   show(
     `${count} message${count > 1 ? 's' : ''}` +
-      (missing.length ? ` (missing: ${missing.join(', ')})` : ''),
+      (missing.length ? ` (missing: ${missing.join(', ')})` : '') +
+      ' ',
   );
+  const lore = document.createElement('a');
+  lore.href = loreUrl(series.root);
+  lore.textContent = '🔗';
+  lore.title = lore.href;
+  lore.onclick = e => {
+    e.preventDefault();
+    openLore(series.root);
+  };
+  document.getElementById('status').appendChild(lore);
 
   const [versions] = await Promise.all([findVersions(series), loadReplies(series)]);
 
@@ -67,6 +84,17 @@ async function main() {
     label.className = 'label';
     label.textContent = text;
     li.appendChild(label);
+    const link = document.createElement('a');
+    link.className = 'lore';
+    link.href = loreUrl(msg.headerMessageId);
+    link.textContent = '🔗';
+    link.title = link.href;
+    link.onclick = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      openLore(msg.headerMessageId);
+    };
+    li.appendChild(link);
     li.onclick = async () => {
       await openMessage(tab, msg.id);
       window.close();
