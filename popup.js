@@ -50,6 +50,21 @@ async function main() {
   for (const p of patches) {
     row(p.msg, p.msg.subject, 'patch', 0);
 
+    // Review tags, once per person; on the cover they cover the series
+    const seen = new Set();
+    const tags = p.tags.filter(t => !seen.has(t.type + t.name) && seen.add(t.type + t.name));
+    if (tags.length) {
+      const byType = {};
+      for (const t of tags) (byType[t.type] = byType[t.type] || []).push(t.name);
+      const li = document.createElement('li');
+      li.className = 'tags';
+      li.textContent =
+        Object.entries(byType)
+          .map(([t, n]) => `${t}: ${n.join(', ')}`)
+          .join(' · ') + (p.n === 0 ? '  (whole series)' : '');
+      ol.appendChild(li);
+    }
+
     // As b4 does, nest the replies by In-Reply-To. A reply whose parent is
     // not listed hangs under the patch.
     const ids = new Set(p.replies.map(r => r.headerMessageId));

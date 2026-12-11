@@ -6,6 +6,10 @@
 // number: it is patch 1 of 1. As b4 does, "[RFC v2 1/3]" is a series too.
 const PATCH_RE = /\[([^\]]*?\b(?:PATCH|RFC)\b[^\]]*?)\s*(?:\b(\d+)\/(\d+))?\]/i;
 
+// Review tags at the start of a line; quoted ones start with "> "
+const TAG_RE = /^[ \t]*(Reviewed-by|Acked-by|Tested-by):[ \t]*(.*?)[ \t]*(?:<[^>\n]*>)?[ \t]*$/gim;
+const TAG_ABBR = { 'reviewed-by': 'R-b', 'acked-by': 'A-b', 'tested-by': 'T-b' };
+
 // "[PATCH v4 3/7]" -> "PATCH v4/7": the same for every patch of a series
 function seriesKey(subject) {
   const m = PATCH_RE.exec(subject);
@@ -32,14 +36,28 @@ async function displayedMessage(tab) {
 }
 
 // Download a message for its parents (References then In-Reply-To, oldest
-// first, without <>)
+// first, without <>) and its plain text
 async function fetchFull(msg) {
   const full = await messenger.messages.getFull(msg.id);
   const h = full.headers;
   const raw = [...(h.references || []), ...(h['in-reply-to'] || [])].join(' ');
+  const text = [];
+  const walk = part => {
+    if (part.contentType === 'text/plain' && part.body) text.push(part.body);
+    (part.parts || []).forEach(walk);
+  };
+  walk(full);
   return {
     parents: (raw.match(/<[^>]+>/g) || []).map(id => id.slice(1, -1)),
+    text: text.join('\n'),
   };
+}
+
+function reviewTags(text) {
+  const tags = [];
+  for (const m of text.matchAll(TAG_RE))
+    tags.push({ type: TAG_ABBR[m[1].toLowerCase()], name: m[2].replace(/^"|"$/g, '') });
+  return tags;
 }
 
 // Search the folder of the displayed message. A message found twice is
@@ -98,7 +116,7 @@ async function findSeries(sel) {
   return Object.assign(series, { root, key, base, patches });
 }
 
-// Fill p.replies (with r.parent, the In-Reply-To) for each patch
+// Fill p.replies (with r.parent, the In-Reply-To) and p.tags for each patch
 async function loadReplies(series) {
   // A reply refers to the root or to a patch; some mailers only set
   // In-Reply-To, so any of them will do
@@ -118,12 +136,14 @@ async function loadReplies(series) {
         .sort((a, b) => new Date(a.date) - new Date(b.date));
       const full = await Promise.all(found.map(fetchFull));
       p.replies = [];
+      p.tags = [];
       // A message with the same subject in another thread is not a reply
       found.forEach((r, i) => {
-        const { parents } = full[i];
+        const { parents, text } = full[i];
         if (!parents.some(id => thread.has(id))) return;
         r.parent = parents[parents.length - 1];
         p.replies.push(r);
+        p.tags.push(...reviewTags(text));
       });
     }),
   );
