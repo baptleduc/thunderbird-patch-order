@@ -12,6 +12,12 @@ a change in behaviour, a patch is often the best way to show exactly
 what you mean, even if it is rough. It is much easier to discuss working
 code than a description.
 
+Run the tests before sending a change, and add a test for what it fixes
+or adds:
+
+    npm install
+    npm test
+
 ## Commit messages
 
 Start the subject with the part of the extension the commit changes,
@@ -21,8 +27,8 @@ followed by a colon:
 
 Use the name of the file without its extension (`popup`, `series`,
 `background`, `options`, `manifest`), `docs` for the README and this
-guide, or `build` for packaging. When a commit touches several parts,
-use the one the change is about.
+guide, `tests` for the tests, or `build` for packaging. When a commit
+touches several parts, use the one the change is about.
 
 Keep the subject short and in the imperative mood, and explain in the
 body why the change is needed, not only what it does.

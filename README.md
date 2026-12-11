@@ -39,6 +39,17 @@ zip -r patch-order.xpi manifest.json *.html *.js icon.svg icons
 
 Then Settings > Add-ons > ⚙ > Install Add-on From File.
 
+## Tests
+
+```
+npm install
+npm test
+```
+
+Unit tests cover the subject, review tag and lore URL parsing; functional
+tests run the popup, the keyboard commands and the settings page against a
+fake Thunderbird API and mailbox (`tests/fake.js`).
+
 ## License
 
 Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>

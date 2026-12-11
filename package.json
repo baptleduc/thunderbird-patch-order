@@ -1,0 +1,11 @@
+{
+  "name": "thunderbird-patch-order",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  }
+}
