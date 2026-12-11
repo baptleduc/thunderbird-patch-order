@@ -43,6 +43,11 @@ Unit tests cover the subject, review tag and lore URL parsing; functional
 tests run the popup, the keyboard commands and the settings page against a
 fake Thunderbird API and mailbox (`tests/fake.js`).
 
+## How to contribute
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for how to write the commits, run the tests and sign off your work.
+
 ## License
 
 Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>
