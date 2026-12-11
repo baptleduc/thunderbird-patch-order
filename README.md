@@ -28,23 +28,10 @@ Change them in Settings > Add-ons > ⚙ > Manage Extension Shortcuts.
 ## Build
 
 ```
-npm run build
+make build
 ```
 
 Then Settings > Add-ons > ⚙ > Install Add-on From File.
-
-## Tests
-
-```
-npm install
-npm test
-```
-
-Format the code with `npm run format` ([Prettier](https://prettier.io/)).
-
-Unit tests cover the subject, review tag and lore URL parsing; functional
-tests run the popup, the keyboard commands and the settings page against a
-fake Thunderbird API and mailbox (`tests/fake.js`).
 
 ## How to contribute
 

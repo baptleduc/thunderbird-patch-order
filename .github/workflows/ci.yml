@@ -5,21 +5,20 @@ on:
   pull_request:
 
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: npm
-      - run: npm ci
-      - run: npm run format:check
-      - run: npm test
-      - run: npm run build
+      - run: make build
       # The package holds the extension and nothing else
       - run: unzip -Z1 patch-series.xpi
       - uses: actions/upload-artifact@v4
         with:
           name: patch-series
           path: patch-series.xpi
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make docker-check
+      - run: make docker-tests

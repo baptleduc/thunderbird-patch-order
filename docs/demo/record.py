@@ -3,10 +3,10 @@
 # Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>
 """Record docs/demo.gif: the extension in a real Thunderbird.
 
-    npm run demo            (or: python3 docs/demo/record.py [--shots DIR])
+    make demo        (or: python3 docs/demo/record.py [--shots DIR])
 
 Thunderbird runs with a throwaway profile, holding only the made-up mailing
-list of mailbox.js and the extension built by "npm run build", on a virtual
+list of mailbox.js and the extension built by "make build", on a virtual
 screen: a headless sway running a rootful Xwayland. Nothing of your own
 profile or desktop is used or shown.
 
@@ -147,7 +147,7 @@ def profile(path):
     mbox = subprocess.run(['node', str(ROOT / 'docs' / 'demo' / 'mailbox.js')],
                           check=True, capture_output=True, text=True).stdout
     (mail / 'net-dev').write_text(mbox)
-    subprocess.run(['npm', 'run', '-s', 'build'], cwd=ROOT, check=True)
+    subprocess.run(['make', '-s', 'build'], cwd=ROOT, check=True)
     shutil.copy(ROOT / 'patch-series.xpi', path / 'extensions' / 'patch-series@etik.com.xpi')
     (path / 'user.js').write_text(''.join(
         f'user_pref({json.dumps(k)}, {json.dumps(v)});\n' for k, v in PREFS.items()))

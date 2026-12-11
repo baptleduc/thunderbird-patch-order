@@ -5,7 +5,7 @@ specific to coding agents, whichever the agent.
 
 ## Layout
 
-- `src/`: the extension, packaged as is by `npm run build`.
+- `src/`: the extension, packaged as is by `make build`.
 - `src/series.js`: finding a series, its replies and versions. Shared by the
   popup and the background page, loaded as plain scripts (no modules, its
   functions are globals), so it must not touch the DOM.
@@ -16,10 +16,9 @@ specific to coding agents, whichever the agent.
 
 ## Changes
 
-- Run `npm run format` then `npm test` after any change; `npm run format:check`
-  must pass. A fix or a feature comes with a test
-  that fails without it.
-- A visible change to the popup: run `npm run demo` to record
+- Run `make format` after any change. A fix or a feature comes with a test that
+  fails without it.
+- A visible change to the popup: run `make demo` to record
   `docs/demo.gif` again in a real Thunderbird (needs sway, Xwayland, ffmpeg
   and python-xlib).
 - A new `messenger` call needs the fake in `tests/fake.js` to support it,

@@ -9,12 +9,14 @@ Contributions go through pull requests on GitHub:
 1. Fork the repository and create a branch from `master`.
 2. Make one logical change per commit, each with a clear message saying
    what it changes and why (see [Commit messages](#commit-messages)).
-3. Format the code with [Prettier](https://prettier.io/) and run the
+3. Format the code with [Prettier](https://prettier.io/), run the
    tests, and add a test for what a commit fixes or adds:
 
-       npm install
-       npm run format
-       npm test
+       make format
+       make tests
+
+   Without Prettier and jsdom installed, run them in the image of the
+   CI instead: `make docker-format docker-tests` (needs Docker).
 
 4. Open a pull request against `master`.
 
