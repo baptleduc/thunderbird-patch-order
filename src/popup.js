@@ -10,8 +10,9 @@ const nameOf = author => author.replace(/\s*<[^>]*>\s*$/, '').replace(/^"|"$/g, 
 const loreUrl = msgid =>
   `https://lore.kernel.org/r/${encodeURIComponent(msgid).replace(/%40/g, '@')}`;
 
-// The date of a reply, "1/2/2026, 3:04 PM": the seconds only when set
-const dateText = (date, { showSeconds }) =>
+// The date of a reply, "1/2/2026, 3:04 PM": the seconds only when set, and
+// the clock of the settings ('h23', 'h12') or of the language
+const dateText = (date, { showSeconds, clock }) =>
   new Date(date).toLocaleString(undefined, {
     year: 'numeric',
     month: 'numeric',
@@ -19,6 +20,7 @@ const dateText = (date, { showSeconds }) =>
     hour: 'numeric',
     minute: '2-digit',
     ...(showSeconds && { second: '2-digit' }),
+    ...(clock && clock !== 'system' && { hourCycle: clock }),
   });
 
 const openLore = msgid => messenger.windows.openDefaultBrowser(loreUrl(msgid));
@@ -43,6 +45,7 @@ async function main() {
   const settings = await messenger.storage.local.get({
     showReplyCount: false,
     showSeconds: false,
+    clock: 'system',
   });
   const { showReplyCount } = settings;
   const series = await findSeries(sel);

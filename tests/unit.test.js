@@ -98,6 +98,14 @@ test('dateText has no seconds, unless set', () => {
   assert.match(dateText(date, { showSeconds: true }), /04\D05/);
 });
 
+test('dateText uses the clock of the settings', () => {
+  assert.match(dateText(date, { clock: 'h23' }), /15\D04/);
+  const h12 = dateText(date, { clock: 'h12' });
+  assert.doesNotMatch(h12, /15\D04/);
+  assert.match(h12, /\b3\D04/);
+  assert.equal(dateText(date, { clock: 'system' }), dateText(date, {}));
+});
+
 test('the popup says when no message is displayed', () => {
   assert.equal(statusEl.textContent, 'No message displayed.');
 });
