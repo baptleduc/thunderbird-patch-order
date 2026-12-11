@@ -68,10 +68,11 @@ function reviewTags(text) {
   return tags;
 }
 
-// Search the folder of the displayed message. A message found twice is
-// kept once.
+// Search the folder of the displayed message, or all folders when the
+// setting says so. A message filed in several folders (the list and Sent)
+// is kept once.
 async function query(series, info) {
-  info.folderId = series.folderId;
+  if (!series.allFolders) info.folderId = series.folderId;
   const seen = new Set();
   return (await listAll(await messenger.messages.query(info))).filter(
     m => !seen.has(m.headerMessageId) && seen.add(m.headerMessageId),
@@ -83,7 +84,8 @@ async function findSeries(sel) {
   // An .eml file opened from disk or an attached message has no folder to
   // search: it is not taken for a patch of a series.
   if (!sel.folder) return { patches: [] };
-  const series = { folderId: sel.folder.id };
+  const { allFolders } = await messenger.storage.local.get({ allFolders: false });
+  const series = { folderId: sel.folder.id, allFolders };
   // The series root is the cover letter, or patch 1 without one: the oldest
   // parent of the same series. A v2 sent in reply to the v1 cover letter
   // (git send-email --in-reply-to) has v1 messages as parents too.
