@@ -10,6 +10,17 @@ const nameOf = author => author.replace(/\s*<[^>]*>\s*$/, '').replace(/^"|"$/g, 
 const loreUrl = msgid =>
   `https://lore.kernel.org/r/${encodeURIComponent(msgid).replace(/%40/g, '@')}`;
 
+// The date of a reply, "1/2/2026, 3:04 PM": the seconds only when set
+const dateText = (date, { showSeconds }) =>
+  new Date(date).toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    ...(showSeconds && { second: '2-digit' }),
+  });
+
 const openLore = msgid => messenger.windows.openDefaultBrowser(loreUrl(msgid));
 
 function button(parent, text, title, onclick) {
@@ -29,7 +40,11 @@ async function main() {
   const sel = await displayedMessage(tab);
   if (!sel) return show('No message displayed.');
 
-  const { showReplyCount } = await messenger.storage.local.get({ showReplyCount: false });
+  const settings = await messenger.storage.local.get({
+    showReplyCount: false,
+    showSeconds: false,
+  });
+  const { showReplyCount } = settings;
   const series = await findSeries(sel);
   const { patches } = series;
   if (!patches.length) return show('Not a patch series.');
@@ -135,7 +150,7 @@ async function main() {
       for (const r of p.replies) {
         const parent = ids.has(r.parent) ? r.parent : p.msg.headerMessageId;
         if (parent !== parentId) continue;
-        row(r, `↳ ${nameOf(r.author)} · ${new Date(r.date).toLocaleString()}`, 'reply', depth);
+        row(r, `↳ ${nameOf(r.author)} · ${dateText(r.date, settings)}`, 'reply', depth);
         tree(r.headerMessageId, depth + 1);
       }
     };
