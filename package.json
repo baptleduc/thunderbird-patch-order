@@ -6,7 +6,8 @@
     "test": "node --test tests/",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "build": "rm -f patch-series.xpi && cd src && zip -qr ../patch-series.xpi ."
+    "build": "rm -f patch-series.xpi && cd src && zip -qr ../patch-series.xpi .",
+    "demo": "python3 docs/demo/record.py"
   },
   "devDependencies": {
     "jsdom": "^26.0.0",

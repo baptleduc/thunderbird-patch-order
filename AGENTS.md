@@ -19,6 +19,9 @@ specific to coding agents, whichever the agent.
 - Run `npm run format` then `npm test` after any change; `npm run format:check`
   must pass. A fix or a feature comes with a test
   that fails without it.
+- A visible change to the popup: run `npm run demo` to record
+  `docs/demo.gif` again in a real Thunderbird (needs sway, Xwayland, ffmpeg
+  and python-xlib).
 - A new `messenger` call needs the fake in `tests/fake.js` to support it,
   and may need a permission in `src/manifest.json`.
 - Never publish the extension (addons.thunderbird.net or elsewhere) or post
