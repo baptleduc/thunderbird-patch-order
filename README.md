@@ -9,20 +9,10 @@ patch series.
 > coding assistant wrote the code, I directed and reviewed the changes.
 > Expect rough edges, and report them.
 
-Open any message of a series (cover letter, patch or reply; `[PATCH]` or
-`[RFC]`) and click
-**Patch series** in the message header toolbar. The popup shows:
+Open any message of a series (cover letter, patch or reply) and click
+**Patch series** in the message header toolbar.
 
-- the patches of the series in order, with the numbers of any missing ones;
-- the replies to each patch, nested by In-Reply-To as b4 does, unread ones
-  in bold;
-- the Reviewed-by / Acked-by / Tested-by tags given in the replies;
-- « and » to jump to the previous or next version of the series (v1, v2...);
-- 🔗 links that open the series or a message on lore.kernel.org.
-
-A patch belongs to the series when its References lead to the cover letter
-(or to patch 1 without a cover letter), so series sent without threading
-(`git send-email --no-thread`) are not found.
+![Patch series in Thunderbird: the series in patch order, with its replies and reviews](docs/demo.gif)
 
 ## Keyboard
 
