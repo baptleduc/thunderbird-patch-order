@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        font: message-box;
+        font-size: 14px;
+        padding: 12px;
+      }
+      fieldset {
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        padding: 8px 12px;
+        margin-bottom: 10px;
+      }
+      legend {
+        font-weight: bold;
+        padding: 0 4px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+      p {
+        color: #666;
+        margin: 4px 0 0 24px;
+        font-size: 13px;
+      }
+      #saved {
+        color: #2a7a2a;
+        visibility: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <fieldset>
+      <legend>Search</legend>
+      <label>
+        <input type="checkbox" id="allFolders" />
+        Search the series in all folders
+      </label>
+      <p>
+        Unticked: only the folder of the displayed message. Ticked: every folder, for when your
+        filters put patches and replies in different folders. Slower on large accounts.
+      </p>
+    </fieldset>
+    <span id="saved">Saved</span>
+    <script src="options.js"></script>
+  </body>
+</html>
