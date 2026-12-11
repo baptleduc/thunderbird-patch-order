@@ -267,8 +267,8 @@ test('popup: a message that is not a patch', async () => {
 });
 
 // The keyboard commands of the background script
-async function command(name, displayed) {
-  const fake = fakeMessenger(mailbox(), { displayed });
+async function command(name, displayed, mails = mailbox()) {
+  const fake = fakeMessenger(mails, { displayed });
   loadScripts(['series.js', 'background.js'], { messenger: fake.messenger });
   const [listener] = fake.commandListeners;
   await listener(name, fake.tab);
@@ -285,6 +285,19 @@ test('background: next and previous patch', async () => {
 test('background: nothing before the first or after the last patch', async () => {
   eq(await command('prev-patch', 'c1@x'), []);
   eq(await command('next-patch', 'p2@x'), []);
+});
+
+test('background: nothing from a reply whose subject was edited', async () => {
+  const mails = mailbox();
+  mails.push({
+    headerMessageId: 'r5@x',
+    subject: 'Re: what about bar?',
+    author: 'Bob <bob@example.com>',
+    date: '2026-01-01T16:00:00Z',
+    references: ['c1@x', 'p1@x'],
+  });
+  eq(await command('next-patch', 'r5@x', mails), []);
+  eq(await command('prev-patch', 'r5@x', mails), []);
 });
 
 test('options: the checkboxes show and save the settings', async () => {
