@@ -4,20 +4,30 @@ Thank you for your interest in contributing to Patch Order!
 
 ## Submitting contributions
 
-Include a clear description of your changes and the reasoning behind
-them in the commit message.
+Contributions go through pull requests on GitHub:
 
-You do not need a perfect patch to start. If you want a new feature or
-a change in behaviour, a patch is often the best way to show exactly
-what you mean, even if it is rough. It is much easier to discuss working
-code than a description.
+1. Fork the repository and create a branch from `master`.
+2. Make one logical change per commit, each with a clear message saying
+   what it changes and why (see [Commit messages](#commit-messages)).
+3. Format the code with [Prettier](https://prettier.io/) and run the
+   tests, and add a test for what a commit fixes or adds:
 
-Format the code with [Prettier](https://prettier.io/) and run the
-tests before sending a change, and add a test for what it fixes or adds:
+       npm install
+       npm run format
+       npm test
 
-    npm install
-    npm run format
-    npm test
+4. Open a pull request against `master`.
+
+The CI must pass (formatting, tests and the build of the package) and
+the code owner reviews every pull request before it is merged. `master`
+keeps a linear history: a pull request is rebased onto it, so each of
+its commits stays as you wrote it. Answer the review by updating your
+commits and pushing again; a new push dismisses the earlier approvals.
+
+You do not need a perfect commit to start. If you want a new feature or
+a change in behaviour, a pull request is often the best way to show
+exactly what you mean, even if it is rough. It is much easier to discuss
+working code than a description.
 
 ## Commit messages
 
@@ -44,14 +54,14 @@ popup reads it. Leave the scope out when no part fits (`docs:`,
 Keep the description short, lower case and in the imperative mood, and
 explain in the body why the change is needed, not only what it does.
 
-## How patches are reviewed
+## How pull requests are reviewed
 
-Every patch is reviewed to make sure it fits the overall direction and
-plans of the project. This means your patch may be reworked or adjusted
-before it is accepted. Depending on how much needs to change, the patch
-will be:
+Every pull request is reviewed to make sure it fits the overall
+direction and plans of the project. This means your commits may be
+reworked or adjusted before they are merged. Depending on how much needs
+to change, a commit will be:
 
-- **applied as-is**, when no changes are needed;
+- **merged as-is**, when no changes are needed;
 - **amended with a note**, when small changes are needed; the note
   goes below your `Signed-off-by:` trailer and says what was changed,
   for example:
@@ -63,8 +73,8 @@ will be:
   through `Co-developed-by:` and `Signed-off-by:` trailers with
   your name.
 
-A reworked patch does not mean your work was not useful. Your patch
-showed what was needed, and that is often the hardest part.
+A reworked commit does not mean your work was not useful. Your pull
+request showed what was needed, and that is often the hardest part.
 
 ## Licensing
 
@@ -89,8 +99,9 @@ following line to your commit message:
 ### AI-assisted contributions
 
 Contributions written fully or partly with LLMs and other AI tools are
-accepted. They go through the same review as any other patch (see
-[How patches are reviewed](#how-patches-are-reviewed)), and they must
+accepted. They go through the same review as any other pull request
+(see [How pull requests are reviewed](#how-pull-requests-are-reviewed)),
+and they must
 follow the rules below.
 
 AI agents (LLMs, coding assistants, etc.) are NOT permitted to use

@@ -29,6 +29,8 @@ format:check` must pass. A fix or a feature comes with a test
 
 ## Commits
 
+- Work on a branch and open a pull request against `master` for the human
+  to review; never push to `master`.
 - One logical change per commit, subject in Conventional Commits form as
   CONTRIBUTING.md says (`feat(popup):`, `fix(series):`, `test:`, `docs:`...),
   body saying why.
