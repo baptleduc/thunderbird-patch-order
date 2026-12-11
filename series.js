@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>
+// Finding a patch series
+
+// "[PATCH v4 3/7]" -> "PATCH v4", 3, 7. A single patch, "[PATCH v2]", has no
+// number: it is patch 1 of 1. As b4 does, "[RFC v2 1/3]" is a series too.
+const PATCH_RE = /\[([^\]]*?\b(?:PATCH|RFC)\b[^\]]*?)\s*(?:\b(\d+)\/(\d+))?\]/i;
+
+// "[PATCH v4 3/7]" -> "PATCH v4/7": the same for every patch of a series
+function seriesKey(subject) {
+  const m = PATCH_RE.exec(subject);
+  return m && `${m[1].trim()}/${m[3] || 1}`;
+}
+
+function patchNum(subject) {
+  const m = PATCH_RE.exec(subject);
+  return m ? +(m[2] || 1) : null;
+}
+
+async function listAll(list) {
+  let msgs = list.messages;
+  while (list.id) {
+    list = await messenger.messages.continueList(list.id);
+    msgs = msgs.concat(list.messages);
+  }
+  return msgs;
+}
+
+async function displayedMessage(tab) {
+  const [msg] = await listAll(await messenger.messageDisplay.getDisplayedMessages(tab.id));
+  return msg;
+}
+
+// Download a message for its parents (References then In-Reply-To, oldest
+// first, without <>)
+async function fetchFull(msg) {
+  const full = await messenger.messages.getFull(msg.id);
+  const h = full.headers;
+  const raw = [...(h.references || []), ...(h['in-reply-to'] || [])].join(' ');
+  return {
+    parents: (raw.match(/<[^>]+>/g) || []).map(id => id.slice(1, -1)),
+  };
+}
+
+// Search the folder of the displayed message. A message found twice is
+// kept once.
+async function query(series, info) {
+  info.folderId = series.folderId;
+  const seen = new Set();
+  return (await listAll(await messenger.messages.query(info))).filter(
+    m => !seen.has(m.headerMessageId) && seen.add(m.headerMessageId),
+  );
+}
+
+// The patches of the series the message belongs to, in patch order
+async function findSeries(sel) {
+  const series = { folderId: sel.folder.id };
+  // The series root is the cover letter, or patch 1 without one
+  const root = (await fetchFull(sel)).parents[0] || sel.headerMessageId;
+  const [rootMsg] = await query(series, { headerMessageId: root });
+
+  const base = new Date(rootMsg ? rootMsg.date : sel.date).getTime();
+  const key = seriesKey((rootMsg || sel).subject);
+
+  // The API cannot search by References, so first narrow the search cheaply
+  // to the messages of the root's sender, from the root on, with the same
+  // series key. No patch is sent before its cover letter (1h of clock skew).
+  // ponytail: root not in the searched folders, so its sender is unknown:
+  // fall back to a 1-day window around the displayed message
+  const narrow = rootMsg
+    ? {
+        author: rootMsg.author,
+        fromDate: new Date(base - 3600e3),
+      }
+    : {
+        fromDate: new Date(base - 3600e3),
+        toDate: new Date(base + 86400e3),
+      };
+  const found = (await query(series, narrow)).filter(m => seriesKey(m.subject) === key);
+  // Then keep what is threaded under the root (References/In-Reply-To), as b4
+  // does: another series with the same subject prefix is left out
+  const threaded = await Promise.all(
+    found.map(async m => m.headerMessageId === root || (await fetchFull(m)).parents[0] === root),
+  );
+  const candidates = found.filter((m, i) => threaded[i]);
+
+  // The subject may come without "Re: ", so a reply can look like its patch.
+  // The patch is the first message of its number (it is sent before any
+  // reply to it).
+  const byNum = new Map();
+  for (const m of candidates) {
+    const n = patchNum(m.subject);
+    const prev = byNum.get(n);
+    if (!prev || new Date(m.date) < new Date(prev.msg.date))
+      byNum.set(n, { msg: m, n, total: +(PATCH_RE.exec(m.subject)[3] || 1) });
+  }
+  const patches = [...byNum.values()].sort((a, b) => a.n - b.n);
+  return Object.assign(series, { root, key, base, patches });
+}
+
+async function openMessage(tab, id) {
+  if (tab.type === 'mail') await messenger.mailTabs.setSelectedMessages(tab.id, [id]);
+  else await messenger.messageDisplay.open({ messageId: id, location: 'tab' });
+}
