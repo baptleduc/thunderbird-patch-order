@@ -4,6 +4,8 @@ function show(text) {
   document.getElementById('status').textContent = text;
 }
 
+const nameOf = author => author.replace(/\s*<[^>]*>\s*$/, '').replace(/^"|"$/g, '') || author;
+
 async function main() {
   const [tab] = await messenger.tabs.query({ active: true, currentWindow: true });
   const sel = await displayedMessage(tab);
@@ -21,6 +23,8 @@ async function main() {
     `${count} message${count > 1 ? 's' : ''}` +
       (missing.length ? ` (missing: ${missing.join(', ')})` : ''),
   );
+
+  await loadReplies(series);
 
   const ol = document.getElementById('list');
   const row = (msg, text, cls, depth) => {
@@ -45,6 +49,19 @@ async function main() {
 
   for (const p of patches) {
     row(p.msg, p.msg.subject, 'patch', 0);
+
+    // As b4 does, nest the replies by In-Reply-To. A reply whose parent is
+    // not listed hangs under the patch.
+    const ids = new Set(p.replies.map(r => r.headerMessageId));
+    const tree = (parentId, depth) => {
+      for (const r of p.replies) {
+        const parent = ids.has(r.parent) ? r.parent : p.msg.headerMessageId;
+        if (parent !== parentId) continue;
+        row(r, `↳ ${nameOf(r.author)} · ${new Date(r.date).toLocaleString()}`, 'reply', depth);
+        tree(r.headerMessageId, depth + 1);
+      }
+    };
+    tree(p.msg.headerMessageId, 1);
   }
 }
 
