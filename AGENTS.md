@@ -13,6 +13,7 @@ specific to coding agents, whichever the agent.
   `src/options.html`/`options.js`, `src/manifest.json`.
 - `tests/fake.js`: a fake of the Thunderbird `messenger` API over an
   in-memory mailbox; `tests/*.test.js` run the real scripts against it.
+- `tests/thunderbird.py`: a temporary Thunderbird profile.
 
 ## Changes
 

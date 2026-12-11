@@ -3,3 +3,6 @@
 
 # The Claude Code settings of each developer
 .claude/
+
+# Python bytecode
+__pycache__/

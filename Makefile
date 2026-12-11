@@ -25,7 +25,7 @@ tests: ## Run the unit and functional tests
 	node --test tests/
 
 demo: $(XPI) ## Record docs/demo.gif again
-	python3 docs/demo/record.py
+	PYTHONPATH=tests python3 docs/demo/record.py
 
 image: ## Build the image of tests/Dockerfile and push it (maintainers)
 	docker build -t $(IMAGE) tests

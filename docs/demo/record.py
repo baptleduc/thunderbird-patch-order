@@ -3,19 +3,12 @@
 # Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>
 """Record docs/demo.gif: the extension in a real Thunderbird.
 
-    make demo        (or: python3 docs/demo/record.py [--shots DIR])
-
 Thunderbird runs with a throwaway profile, holding only the made-up mailing
-list of mailbox.js and the extension built by "make build", on a virtual
-screen: a headless sway running a rootful Xwayland. Nothing of your own
-profile or desktop is used or shown.
-
-Needs thunderbird, sway, Xwayland, ffmpeg, node and python-xlib. The
-coordinates below are those of Thunderbird 161 on a 1100x760 screen:
---shots DIR saves a screenshot after each step to adjust them.
+list of mailbox.js and the extension, on a virtual screen: a headless sway
+running a rootful Xwayland. Nothing of your own profile or desktop is used or
+shown.
 """
 
-import json
 import os
 import shutil
 import subprocess
@@ -27,46 +20,15 @@ from pathlib import Path
 from Xlib import X, XK, display
 from Xlib.ext import xtest
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'docs' / 'demo.gif'
+from thunderbird import profile
+
+OUT = Path('docs/demo.gif')
 W, H = 1100, 760
 DPY = ':77'
 # The toolbar of the message header, where the "Patch series" button is
 BAR = H - 355
 ROW = lambda i: 136 + 28 * i  # noqa: E731, row i of the message list
 
-PREFS = {
-    # Local Folders only, without the first-run screens
-    'mail.accountmanager.accounts': 'account1',
-    'mail.accountmanager.defaultaccount': 'account1',
-    'mail.accountmanager.localfoldersserver': 'server1',
-    'mail.account.account1.server': 'server1',
-    'mail.server.server1.type': 'none',
-    'mail.server.server1.hostname': 'Local Folders',
-    'mail.server.server1.name': 'Local Folders',
-    'mail.server.server1.userName': 'nobody',
-    'mail.server.server1.directory-rel': '[ProfD]Mail/Local Folders',
-    'mail.provider.suppress_dialog_on_startup': True,
-    'mail.shell.checkDefaultClient': False,
-    'mail.spotlight.firstRunDone': True,
-    'mailnews.start_page.enabled': False,
-    'mailnews.start_page_override.mstone': 'ignore',
-    'app.donation.eoy.version.viewed': 999,
-    'app.update.disabledForTesting': True,
-    'datareporting.policy.dataSubmissionPolicyBypassNotification': True,
-    'datareporting.healthreport.uploadEnabled': False,
-    'toolkit.telemetry.reportingpolicy.firstRun': False,
-    'intl.locale.requested': 'en-US',
-    # The extension, unsigned, from the profile
-    'xpinstall.signatures.required': False,
-    'extensions.autoDisableScopes': 0,
-    'extensions.enabledScopes': 15,
-    # Message list above the message, in the order received
-    'mail.pane_config.dynamic': 0,
-    'mail.threadpane.listview': 1,
-    'mailnews.default_sort_type': 22,
-    'mailnews.default_sort_order': 1,
-}
 LAYOUT = {
     'messengerWindow': {'screenX': '0', 'screenY': '0', 'width': str(W),
                         'height': str(H), 'sizemode': 'normal'},
@@ -140,21 +102,6 @@ def grab(png):
                    check=True)
 
 
-def profile(path):
-    mail = path / 'Mail' / 'Local Folders'
-    mail.mkdir(parents=True)
-    (path / 'extensions').mkdir()
-    mbox = subprocess.run(['node', str(ROOT / 'docs' / 'demo' / 'mailbox.js')],
-                          check=True, capture_output=True, text=True).stdout
-    (mail / 'net-dev').write_text(mbox)
-    subprocess.run(['make', '-s', 'build'], cwd=ROOT, check=True)
-    shutil.copy(ROOT / 'patch-series.xpi', path / 'extensions' / 'patch-series@etik.com.xpi')
-    (path / 'user.js').write_text(''.join(
-        f'user_pref({json.dumps(k)}, {json.dumps(v)});\n' for k, v in PREFS.items()))
-    (path / 'xulstore.json').write_text(json.dumps(
-        {'chrome://messenger/content/messenger.xhtml': LAYOUT}))
-
-
 def scenario(s):
     # Set up, not recorded: open the list, without threads, dates in full
     s.focus()
@@ -199,7 +146,7 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix='patch-series-demo-'))
     run = tmp / 'run'
     run.mkdir(mode=0o700)
-    profile(tmp / 'profile')
+    profile(tmp / 'profile', layout=LAYOUT)
     (tmp / 'sway.conf').write_text('output HEADLESS-1 resolution 1280x800\n')
     env = dict(os.environ, XDG_RUNTIME_DIR=str(run), WLR_BACKENDS='headless',
                WLR_RENDERER='pixman', WLR_LIBINPUT_NO_DEVICES='1', TZ='UTC')
@@ -234,7 +181,7 @@ def main():
                         '[a]palettegen=stats_mode=diff[p];'
                         '[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle',
                         '-loop', '0', str(OUT)], check=True)
-        print(f'{OUT.relative_to(ROOT)}: {OUT.stat().st_size // 1024} KiB')
+        print(f'{OUT}: {OUT.stat().st_size // 1024} KiB')
     finally:
         for p in reversed(procs):
             p.terminate()
