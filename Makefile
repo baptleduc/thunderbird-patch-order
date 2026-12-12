@@ -2,8 +2,8 @@
 # Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>
 
 XPI = patch-series.xpi
-# The image of tests/Dockerfile, which CI runs the targets in
 IMAGE = ghcr.io/baptleduc/thunderbird-patch-series/tests
+DIGEST = sha256:729f5fca6ace85695cc3e6b877a3dd99b10f0ecb21dcd453646eca40fcaaa5be
 
 .PHONY: all build format check tests e2e demo image clean help
 
@@ -47,4 +47,4 @@ help: ## Show this help message
 
 docker-%:
 	docker run --rm -v "$(CURDIR):/src" -w /src -u "$$(id -u)" -e HOME=/tmp \
-		$(IMAGE) make $*
+		$(IMAGE)@$(DIGEST) make $*
