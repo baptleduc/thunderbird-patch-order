@@ -36,6 +36,38 @@ test('series: the patches in patch order, from any message of the series', async
   }
 });
 
+test('series: a cover letter with a mistyped subject is still the root', async () => {
+  const mails = mailbox();
+  mails.find(m => m.headerMessageId === 'c1@x').subject = '[PATCH] 0/2] foo: add bar';
+  const { s } = await series('p2@x', {}, mails);
+  assert.equal(s.root, 'c1@x');
+  eq(
+    s.patches.map(p => p.msg.headerMessageId),
+    ['p1@x', 'p2@x'],
+  );
+});
+
+test('series: a v2 sent in reply to a v1 message is not rooted there', async () => {
+  // git send-email --in-reply-to, without a cover letter: to the v1 cover
+  // letter or to a review of v1
+  for (const parent of [['c1@x'], ['c1@x', 'p1@x', 'r1@x']]) {
+    const mails = mailbox().filter(m => m.headerMessageId !== 'c2@x');
+    mails.find(m => m.headerMessageId === 'q1@x').references = parent;
+    mails.push({
+      headerMessageId: 'q2@x',
+      subject: '[PATCH v2 2/2] foo: add bar',
+      author: 'Ann Author <ann@example.com>',
+      date: '2026-02-01T10:02:00Z',
+      references: [...parent, 'q1@x'],
+    });
+    for (const from of ['q1@x', 'q2@x']) {
+      const { s } = await series(from, {}, mails);
+      assert.equal(s.root, 'q1@x', `${parent} ${from}`);
+      eq(ids(s.patches.map(p => p.msg)), ['q1@x', 'q2@x'], `${parent} ${from}`);
+    }
+  }
+});
+
 test('series: another series with the same prefix is left out', async () => {
   const { s } = await series('p1@x');
   assert.ok(!s.patches.some(p => p.msg.headerMessageId === 'o1@x'));

@@ -93,12 +93,25 @@ async function findSeries(sel) {
   const want = seriesKey(sel.subject);
   let root = sel.headerMessageId;
   let rootMsg = sel;
-  for (const id of (await fetchFull(sel)).parents) {
+  const { parents } = await fetchFull(sel);
+  for (const id of parents) {
     const [m] = await query(series, { headerMessageId: id });
     if (!m || !want || seriesKey(m.subject) === want) {
       root = id;
       rootMsg = m;
       break;
+    }
+  }
+  // None of the series: a patch is sent in reply to its cover letter, even
+  // one whose subject was mistyped ("[PATCH v4] 00/30]"): by the same sender
+  // and with the same prefix. Not the v1 message, a review or a bug report
+  // a patch can be sent in reply to.
+  if (root === sel.headerMessageId && patchNum(sel.subject) > 0 && parents.length) {
+    const [m] = await query(series, { headerMessageId: parents[parents.length - 1] });
+    const prefix = key => key && key.split('/')[0];
+    if (m && m.author === sel.author && prefix(seriesKey(m.subject)) === prefix(want)) {
+      root = m.headerMessageId;
+      rootMsg = m;
     }
   }
 
