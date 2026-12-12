@@ -173,6 +173,62 @@ test('replies: a message that cannot be downloaded is left out, not fatal', asyn
   eq(ids(s.patches[1].replies), ['r2@x', 'r3@x']);
 });
 
+test('cache: a second look downloads only what could not be downloaded', async () => {
+  const mails = mailbox();
+  const r1 = mails.find(m => m.headerMessageId === 'r1@x');
+  r1.offline = true;
+  const fake = fakeMessenger(mails, { displayed: 'p1@x' });
+  const look = async () => {
+    // A popup starts afresh: only the session storage is kept
+    const ctx = loadScripts(['series.js'], { messenger: fake.messenger });
+    const s = await ctx.findSeries(fake.byHeader('p1@x'));
+    await ctx.loadReplies(s);
+    return s;
+  };
+  await look();
+  assert.ok(fake.calls.full.length > 1);
+  fake.calls.full.length = 0;
+  fake.byHeader('r1@x').offline = false;
+  const again = await look();
+  eq(fake.calls.full, ['r1@x']);
+  eq(ids(again.patches[1].replies), ['r1@x', 'r2@x', 'r3@x']);
+  // The tags kept are those found without the cache
+  const { s } = await series('p1@x');
+  eq(
+    again.patches.map(p => p.tags),
+    s.patches.map(p => p.tags),
+  );
+});
+
+test('cache: a full session storage does not fail the lookup', async () => {
+  const { s: expected } = await series('p1@x');
+  const fake = fakeMessenger(mailbox(), { displayed: 'p1@x' });
+  fake.messenger.storage.session.set = async () => {
+    throw new Error('QUOTA_BYTES exceeded');
+  };
+  const ctx = loadScripts(['series.js'], { messenger: fake.messenger });
+  const s = await ctx.findSeries(fake.byHeader('p1@x'));
+  await ctx.loadReplies(s);
+  eq(
+    s.patches.map(p => ids(p.replies)),
+    expected.patches.map(p => ids(p.replies)),
+  );
+});
+
+test('cache: a full session storage is emptied for the new downloads', async () => {
+  const fake = fakeMessenger(mailbox(), { displayed: 'p1@x' });
+  fake.session['full:old@x'] = { parents: [], tags: [] };
+  const { set } = fake.messenger.storage.session;
+  fake.messenger.storage.session.set = async values => {
+    if ('full:old@x' in fake.session) throw new Error('QUOTA_BYTES exceeded');
+    return set(values);
+  };
+  const ctx = loadScripts(['series.js'], { messenger: fake.messenger });
+  await ctx.loadReplies(await ctx.findSeries(fake.byHeader('p1@x')));
+  assert.ok(!('full:old@x' in fake.session));
+  assert.ok('full:p1@x' in fake.session);
+});
+
 test('folders: only the folder of the message, unless all folders are searched', async () => {
   const mails = mailbox();
   for (const m of mails) if (m.headerMessageId === 'r1@x') m.folder = 'reviews';

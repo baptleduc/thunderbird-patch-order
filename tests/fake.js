@@ -129,7 +129,8 @@ function fakeMessenger(mails, { settings = {}, displayed, tabType = 'mail' } = {
   };
   const has = (field, part) => field.toLowerCase().includes(part.toLowerCase());
   const store = { ...settings };
-  const calls = { selected: [], opened: [], browser: [], queries: [] };
+  const session = {};
+  const calls = { selected: [], opened: [], browser: [], queries: [], full: [], session: 0 };
   const commandListeners = [];
   const tab = { id: 1, type: tabType };
   const shown = displayed && byHeader(displayed);
@@ -157,6 +158,7 @@ function fakeMessenger(mails, { settings = {}, displayed, tabType = 'mail' } = {
       },
       async getFull(id) {
         const m = msgs.find(x => x.id === id);
+        calls.full.push(m.headerMessageId);
         if (m.offline) throw new Error('Message not downloaded');
         const headers = {};
         if (m.references) headers.references = [m.references.map(r => `<${r}>`).join(' ')];
@@ -204,6 +206,19 @@ function fakeMessenger(mails, { settings = {}, displayed, tabType = 'mail' } = {
           Object.assign(store, values);
         },
       },
+      session: {
+        async get(key) {
+          calls.session++;
+          const keys = [key].flat().filter(k => k in session);
+          return structuredClone(Object.fromEntries(keys.map(k => [k, session[k]])));
+        },
+        async set(values) {
+          Object.assign(session, structuredClone(values));
+        },
+        async clear() {
+          for (const k in session) delete session[k];
+        },
+      },
     },
     commands: {
       onCommand: {
@@ -215,7 +230,7 @@ function fakeMessenger(mails, { settings = {}, displayed, tabType = 'mail' } = {
   };
   const idOf = header => byHeader(header).id;
   const headerOf = id => msgs.find(m => m.id === id).headerMessageId;
-  return { messenger, calls, store, tab, commandListeners, idOf, headerOf, byHeader };
+  return { messenger, calls, store, session, tab, commandListeners, idOf, headerOf, byHeader };
 }
 
 // Every promise of the fake resolves at once, so one macrotask is enough for

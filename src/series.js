@@ -36,36 +36,57 @@ async function displayedMessage(tab) {
   return msg;
 }
 
-// Download a message for its parents (References then In-Reply-To, oldest
-// first, without <>) and its plain text. A message that cannot be downloaded
-// (IMAP offline) has neither, so one such reply does not fail the whole list.
-async function fetchFull(msg) {
-  let full;
-  try {
-    full = await messenger.messages.getFull(msg.id);
-  } catch (e) {
-    console.error(e);
-    return { parents: [], text: '' };
-  }
-  const h = full.headers;
-  const raw = [...(h.references || []), ...(h['in-reply-to'] || [])].join(' ');
-  const text = [];
-  const walk = part => {
-    if (part.contentType === 'text/plain' && part.body) text.push(part.body);
-    (part.parts || []).forEach(walk);
-  };
-  walk(full);
-  return {
-    parents: (raw.match(/<[^>]+>/g) || []).map(id => id.slice(1, -1)),
-    text: text.join('\n'),
-  };
-}
-
 function reviewTags(text) {
   const tags = [];
   for (const m of text.matchAll(TAG_RE))
     tags.push({ type: TAG_ABBR[m[1].toLowerCase()], name: m[2].replace(/^"|"$/g, '') });
   return tags;
+}
+
+// Download messages for their parents (References then In-Reply-To, oldest
+// first, without <>) and the review tags of their plain text. A message that
+// cannot be downloaded (IMAP offline) has neither, so one such reply does not
+// fail the whole list.
+// They never change, and the popup starts afresh each time it opens: keep
+// them for the session, but not a failed download.
+async function fetchFull(msgs) {
+  const keys = msgs.map(m => `full:${m.headerMessageId}`);
+  const kept = await messenger.storage.session.get(keys);
+  const fresh = {};
+  const result = await Promise.all(
+    msgs.map(async (msg, i) => {
+      if (kept[keys[i]]) return kept[keys[i]];
+      let full;
+      try {
+        full = await messenger.messages.getFull(msg.id);
+      } catch (e) {
+        console.error(e);
+        return { parents: [], tags: [] };
+      }
+      const h = full.headers;
+      const raw = [...(h.references || []), ...(h['in-reply-to'] || [])].join(' ');
+      const text = [];
+      const walk = part => {
+        if (part.contentType === 'text/plain' && part.body) text.push(part.body);
+        (part.parts || []).forEach(walk);
+      };
+      walk(full);
+      return (fresh[keys[i]] = {
+        parents: (raw.match(/<[^>]+>/g) || []).map(id => id.slice(1, -1)),
+        tags: reviewTags(text.join('\n')),
+      });
+    }),
+  );
+  // A full storage (10 MB) is emptied for what is downloaded now; when that
+  // fails too, the next look is only slower
+  if (Object.keys(fresh).length)
+    await messenger.storage.session
+      .set(fresh)
+      .catch(() =>
+        messenger.storage.session.clear().then(() => messenger.storage.session.set(fresh)),
+      )
+      .catch(console.error);
+  return result;
 }
 
 // Search the folder of the displayed message, or all folders when the
@@ -93,7 +114,7 @@ async function findSeries(sel) {
   const want = seriesKey(sel.subject);
   let root = sel.headerMessageId;
   let rootMsg = sel;
-  const { parents } = await fetchFull(sel);
+  const [{ parents }] = await fetchFull([sel]);
   for (const id of parents) {
     const [m] = await query(series, { headerMessageId: id });
     if (!m || !want || seriesKey(m.subject) === want) {
@@ -136,10 +157,10 @@ async function findSeries(sel) {
   const found = (await query(series, narrow)).filter(m => key && seriesKey(m.subject) === key);
   // Then keep what is threaded under the root (References/In-Reply-To), as b4
   // does: another series with the same subject prefix is left out
-  const threaded = await Promise.all(
-    found.map(async m => m.headerMessageId === root || (await fetchFull(m)).parents.includes(root)),
+  const full = await fetchFull(found);
+  const candidates = found.filter(
+    (m, i) => m.headerMessageId === root || full[i].parents.includes(root),
   );
-  const candidates = found.filter((m, i) => threaded[i]);
 
   // The subject may come without "Re: ", so a reply can look like its patch.
   // The patch is the first message of its number (it is sent before any
@@ -173,16 +194,16 @@ async function loadReplies(series) {
           r => r.headerMessageId !== p.msg.headerMessageId && seriesKey(r.subject) === series.key,
         )
         .sort((a, b) => new Date(a.date) - new Date(b.date));
-      const full = await Promise.all(found.map(fetchFull));
+      const full = await fetchFull(found);
       p.replies = [];
       p.tags = [];
       // A message with the same subject in another thread is not a reply
       found.forEach((r, i) => {
-        const { parents, text } = full[i];
+        const { parents, tags } = full[i];
         if (!parents.some(id => thread.has(id))) return;
         r.parent = parents[parents.length - 1];
         p.replies.push(r);
-        p.tags.push(...reviewTags(text));
+        p.tags.push(...tags);
       });
     }),
   );
