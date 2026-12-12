@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Baptiste Le Duc <baptiste.leduc@etik.com>
+"""End-to-end tests: the extension in a real Thunderbird."""
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from thunderbird import profile
+
+
+class Marionette:
+    """The least of a Marionette client: commands as "length:json" packets"""
+
+    def __init__(self, tb, profile, timeout=60):
+        # With port 0, Marionette takes a free port and writes it there
+        active = profile / 'MarionetteActivePort'
+        deadline = time.time() + timeout
+        while not active.exists():
+            if tb.poll() is not None:
+                raise RuntimeError(f'Thunderbird exited with {tb.returncode}')
+            if time.time() > deadline:
+                raise TimeoutError('Marionette did not start')
+            time.sleep(0.5)
+        self.sock = socket.create_connection(('127.0.0.1', int(active.read_text())),
+                                             timeout=timeout)
+        self.buf, self.id = b'', 0
+        self.read()  # the greeting
+        self.call('WebDriver:NewSession', {'capabilities': {}})
+        self.call('Marionette:SetContext', {'value': 'chrome'})
+
+    def recv(self):
+        data = self.sock.recv(65536)
+        if not data:
+            raise ConnectionError('Marionette closed the connection')
+        return data
+
+    def read(self):
+        while b':' not in self.buf:
+            self.buf += self.recv()
+        size, _, rest = self.buf.partition(b':')
+        while len(rest) < int(size):
+            rest += self.recv()
+        self.buf = rest[int(size):]
+        return json.loads(rest[:int(size)])
+
+    def call(self, name, params):
+        self.id += 1
+        data = json.dumps([0, self.id, name, params]).encode()
+        self.sock.sendall(b'%d:%s' % (len(data), data))
+        _, _, error, result = self.read()
+        if error:
+            raise AssertionError(f"{error['error']}: {error['message']}\n{error.get('stacktrace', '')}")
+        return result['value'] if isinstance(result, dict) and 'value' in result else result
+
+    def js(self, script, *args):
+        """Run an async function body in the main window; its result"""
+        value = self.call('WebDriver:ExecuteAsyncScript', {
+            'script': f'const [resolve] = [arguments[arguments.length - 1]];'
+                      f'(async (...args) => {{ {script} }})(...arguments).then(resolve,'
+                      f' e => resolve({{ error: String(e) + "\\n" + e.stack }}));',
+            'args': list(args), 'scriptTimeout': 30000,
+        })
+        if isinstance(value, dict) and 'error' in value:
+            raise AssertionError(value['error'])
+        return value
+
+
+# Helpers for the scripts run in the main window
+HELPERS = '''
+const { MailServices } = ChromeUtils.importESModule('resource:///modules/MailServices.sys.mjs');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(f, what = f) {
+  for (let i = 0; i < 100; i++, await sleep(100)) {
+    const v = await f();
+    if (v) return v;
+  }
+  throw new Error(`timed out: ${what}`);
+}
+const about3Pane = () => gTabmail.currentAbout3Pane;
+const aboutMessage = () => about3Pane().messageBrowser.contentWindow;
+const selected = () => about3Pane().gDBView.hdrForFirstSelectedMessage?.messageId;
+const folder = () => MailServices.accounts.localFoldersServer.rootFolder.getChildNamed('net-dev');
+// The document of the message displayed
+const pane = () => aboutMessage().getMessagePaneBrowser().contentDocument;
+const shown = msgid =>
+  until(() => selected() === msgid && pane().readyState === 'complete',
+        `${msgid} shown`);
+async function open(msgid) {
+  about3Pane().displayFolder(folder().URI);
+  // The summary of the folder is out of date until Thunderbird has read the mbox
+  const hdr = await until(() => {
+    try {
+      return folder().msgDatabase.getMsgHdrForMessageID(msgid);
+    } catch {}
+  }, `${msgid} in the folder`);
+  about3Pane().threadTree.selectedIndex = about3Pane().gDBView.findIndexOfMsgHdr(hdr, true);
+  await shown(msgid);
+}
+// Run code in the popup, a page of another process, through a frame script
+function inPopup(browser, code) {
+  return new Promise(resolve => {
+    const mm = browser.messageManager;
+    const name = `e2e-${Math.random()}`;
+    mm.addMessageListener(name, function done(m) {
+      mm.removeMessageListener(name, done);
+      resolve(m.data);
+    });
+    mm.loadFrameScript(
+      'data:,' + encodeURIComponent(`sendAsyncMessage(${JSON.stringify(name)}, (() => { ${code} })())`),
+      false,
+    );
+  });
+}
+async function popup(code) {
+  aboutMessage().document
+    .getElementById('patch-series_etik_com-messageDisplayAction-toolbarbutton').click();
+  const browser = await until(() => document.querySelector('.webextension-popup-browser'), 'popup');
+  // Filled in once the series is found
+  await until(() => inPopup(browser, 'return content.document.querySelector("li") !== null'),
+              'popup filled');
+  return inPopup(browser, code);
+}
+'''
+
+
+class Thunderbird(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix='patch-series-e2e-'))
+        prof = cls.tmp / 'profile'
+        profile(prof, {'marionette.port': 0})
+        # Marionette may run scripts in the windows of Thunderbird itself
+        env = dict(os.environ, MOZ_HEADLESS='1', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS='1')
+        cls.log = open(cls.tmp / 'log', 'w')
+        cls.tb = subprocess.Popen(['thunderbird', '--headless', '--marionette',
+                                   '--no-remote',
+                                   '--profile', str(prof)], env=env, stdout=cls.log,
+                                  stderr=subprocess.STDOUT)
+        try:
+            cls.m = Marionette(cls.tb, prof)
+        except BaseException:
+            cls.log.flush()
+            print((cls.tmp / 'log').read_text(), file=sys.stderr)
+            cls.tearDownClass()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tb.terminate()
+        try:
+            cls.tb.wait(10)
+        except subprocess.TimeoutExpired:
+            cls.tb.kill()
+        cls.log.close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def js(self, script, *args):
+        return self.m.js(HELPERS + script, *args)
+
+    def keys(self, *keys):
+        down = [{'type': 'keyDown', 'value': k} for k in keys]
+        up = [{'type': 'keyUp', 'value': k} for k in reversed(keys)]
+        self.m.call('WebDriver:PerformActions',
+                    {'actions': [{'type': 'key', 'id': 'kb', 'actions': down + up}]})
+        self.m.call('WebDriver:ReleaseActions', {})
+
+    def test_popup_shows_the_series_in_patch_order(self):
+        text = self.js("""
+            await open('b2@example.org');
+            return popup('return content.document.body.innerText');""")
+        patches = [line for line in text.splitlines() if line.startswith('[PATCH')]
+        self.assertEqual(patches, [
+            '[PATCH v3 0/3] net: add a fast path for small packets',
+            '[PATCH v3 1/3] net: move the checksum out of the hot loop',
+            '[PATCH v3 2/3] net: add the fast path',
+            '[PATCH v3 3/3] net: test the fast path',
+        ])
+        self.assertIn('R-b: Carol Diaz', text)
+        self.assertIn('A-b: Bob Keller (whole series)', text)
+
+    def test_popup_opens_the_patch_clicked(self):
+        self.assertEqual(self.js("""
+            await open('b2@example.org');
+            await popup(`[...content.document.querySelectorAll('li')]
+              .find(li => li.textContent.startsWith('[PATCH v3 1/3]')).click()`);
+            await shown('b1@example.org');
+            return selected();"""), 'b1@example.org')
+
+    def test_keyboard_next_and_previous_patch(self):
+        # WebDriver key codes
+        alt, shift, down, up = '\ue00a', '\ue008', '\ue015', '\ue013'
+        self.js("await open('b2@example.org');")
+        # Each step waits for the message, as the next one starts from it
+        for key, msgid in [(down, 'b3'), (up, 'b2'), (up, 'b1'), (up, 'b0')]:
+            self.keys(alt, shift, key)
+            self.js('await shown(args[0]);', f'{msgid}@example.org')
+
+
+if __name__ == '__main__':
+    unittest.main()

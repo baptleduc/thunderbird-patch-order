@@ -13,12 +13,18 @@ specific to coding agents, whichever the agent.
   `src/options.html`/`options.js`, `src/manifest.json`.
 - `tests/fake.js`: a fake of the Thunderbird `messenger` API over an
   in-memory mailbox; `tests/*.test.js` run the real scripts against it.
+- `tests/e2e.py`: end-to-end tests, the built extension in a real headless
+  Thunderbird driven through Marionette, on the mailbox of the demo
+  (`docs/demo/mailbox.js`).
 - `tests/thunderbird.py`: a temporary Thunderbird profile.
 
 ## Changes
 
 - Run `make format` after any change. A fix or a feature comes with a test that
   fails without it.
+- A change in what the user sees or does (popup, keyboard): run
+  `make docker-e2e` too, and add an end-to-end test when the unit and
+  functional tests cannot show it works in Thunderbird.
 - A visible change to the popup: run `make demo` to record
   `docs/demo.gif` again in a real Thunderbird (needs sway, Xwayland, ffmpeg
   and python-xlib).

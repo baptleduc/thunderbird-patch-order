@@ -47,9 +47,9 @@ PREFS = {
 }
 
 
-def profile(path, layout=None):
-    """Make the profile in path, with layout the xulstore.json of the main
-    window. The package must be built."""
+def profile(path, prefs=None, layout=None):
+    """Make the profile in path, with prefs added to PREFS and layout the
+    xulstore.json of the main window. The package must be built."""
     mail = path / 'Mail' / 'Local Folders'
     mail.mkdir(parents=True)
     (path / 'extensions').mkdir()
@@ -58,7 +58,8 @@ def profile(path, layout=None):
     (mail / 'net-dev').write_text(mbox)
     shutil.copy(ROOT / 'patch-series.xpi', path / 'extensions' / 'patch-series@etik.com.xpi')
     (path / 'user.js').write_text(''.join(
-        f'user_pref({json.dumps(k)}, {json.dumps(v)});\n' for k, v in PREFS.items()))
+        f'user_pref({json.dumps(k)}, {json.dumps(v)});\n'
+        for k, v in {**PREFS, **(prefs or {})}.items()))
     if layout:
         (path / 'xulstore.json').write_text(json.dumps(
             {'chrome://messenger/content/messenger.xhtml': layout}))

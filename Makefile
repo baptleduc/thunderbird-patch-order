@@ -5,7 +5,7 @@ XPI = patch-series.xpi
 # The image of tests/Dockerfile, which CI runs the targets in
 IMAGE = ghcr.io/baptleduc/thunderbird-patch-series/tests
 
-.PHONY: all build format check tests demo image clean help
+.PHONY: all build format check tests e2e demo image clean help
 
 all: check tests build ## Check the format, run the tests and build the package
 
@@ -23,6 +23,9 @@ check: ## Check the format with Prettier
 
 tests: ## Run the unit and functional tests
 	node --test tests/
+
+e2e: $(XPI) ## End-to-end tests in a real, headless Thunderbird
+	python3 tests/e2e.py -v
 
 demo: $(XPI) ## Record docs/demo.gif again
 	PYTHONPATH=tests python3 docs/demo/record.py
