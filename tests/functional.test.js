@@ -173,6 +173,64 @@ test('replies: a message that cannot be downloaded is left out, not fatal', asyn
   eq(ids(s.patches[1].replies), ['r2@x', 'r3@x']);
 });
 
+test('series: one search for the patches and their replies, after the root', async () => {
+  const fake = fakeMessenger(mailbox(), { displayed: 'p1@x' });
+  const ctx = loadScripts(['series.js'], { messenger: fake.messenger });
+  const s = await ctx.findSeries(fake.byHeader('p1@x'));
+  await ctx.loadReplies(s);
+  eq(
+    fake.calls.queries.map(q => q.headerMessageId || q.subject),
+    ['c1@x', '/2]'],
+  );
+  eq(ids(s.patches[1].replies), ['r1@x', 'r2@x', 'r3@x']);
+});
+
+test('series: a 1000-patch series takes as many searches as a small one', async () => {
+  // A cover letter, 1000 patches and a review of every tenth, among 1000
+  // messages of another list
+  const mails = [];
+  const at = s => new Date(Date.UTC(2026, 5, 1, 10, 0, s)).toISOString();
+  const subject = n => `[PATCH v2 ${String(n).padStart(4, '0')}/1000] big: change ${n}`;
+  for (let n = 0; n <= 1000; n++) {
+    mails.push({
+      headerMessageId: `s${n}@x`,
+      subject: subject(n),
+      author: 'Ann Author <ann@example.com>',
+      date: at(n),
+      references: n ? ['s0@x'] : undefined,
+    });
+    if (n % 10 === 0 && n)
+      mails.push({
+        headerMessageId: `r${n}@x`,
+        subject: `Re: ${subject(n)}`,
+        author: 'Jane Doe <jane@example.com>',
+        date: at(2000 + n),
+        references: ['s0@x', `s${n}@x`],
+        body: 'Reviewed-by: Jane Doe <jane@example.com>\n',
+      });
+    mails.push({
+      headerMessageId: `o${n}@x`,
+      subject: `[PATCH ${n % 9}/8] other: change ${n}`,
+      author: 'Bob <bob@example.com>',
+      date: at(n),
+      folder: 'other',
+    });
+  }
+  const { s, fake } = await series('s500@x', {}, mails);
+  assert.equal(s.patches.length, 1001);
+  eq(
+    s.patches.filter(p => p.replies.length).map(p => p.n),
+    Array.from({ length: 100 }, (_, i) => 10 * (i + 1)),
+  );
+  eq(s.patches[10].tags, [{ type: 'R-b', name: 'Jane Doe' }]);
+  // The root, the patches with their replies, the other versions
+  assert.equal(fake.calls.queries.length, 3);
+  // The 1101 patches and replies in two pages of 1000
+  assert.equal(fake.calls.continued, 1);
+  // The cache read once for the displayed message, the patches, the replies
+  assert.equal(fake.calls.session, 3);
+});
+
 test('cache: a second look downloads only what could not be downloaded', async () => {
   const mails = mailbox();
   const r1 = mails.find(m => m.headerMessageId === 'r1@x');

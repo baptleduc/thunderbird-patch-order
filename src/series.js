@@ -95,6 +95,8 @@ async function fetchFull(msgs) {
 async function query(series, info) {
   if (!series.allFolders) info.folderId = series.folderId;
   const seen = new Set();
+  // A page costs about 60 ms however few messages it has: take 1000 a page
+  info.messagesPerPage = 1000;
   return (await listAll(await messenger.messages.query(info))).filter(
     m => !seen.has(m.headerMessageId) && seen.add(m.headerMessageId),
   );
@@ -140,21 +142,30 @@ async function findSeries(sel) {
   // A reply whose subject was edited has no key: take the root's
   const key = want || (rootMsg && seriesKey(rootMsg.subject));
 
-  // The API cannot search by References, so first narrow the search cheaply
-  // to the messages of the root's sender, from the root on, with the same
-  // series key. No patch is sent before its cover letter (1h of clock skew).
-  // The root is not in the searched folders, so its sender is unknown:
-  // fall back to a 1-day window around the displayed message
-  const narrow = rootMsg
-    ? {
-        author: rootMsg.author,
-        fromDate: new Date(base - 3600e3),
-      }
-    : {
-        fromDate: new Date(base - 3600e3),
-        toDate: new Date(base + 86400e3),
-      };
-  const found = (await query(series, narrow)).filter(m => key && seriesKey(m.subject) === key);
+  // The API cannot search by References, so first narrow the search, from
+  // the root on: no patch is sent before its cover letter (1h of clock
+  // skew). Each search reads the whole folder, so search once for the
+  // patches and their replies, kept for loadReplies: in a numbered series,
+  // their subjects all have "/<total>]" ("[PATCH v3 05/41]"). Else search
+  // the messages of the root's sender. The patches are those of that sender
+  // with the series key; when the root is not in the searched folders, its
+  // sender is unknown: those of a 1-day window around the displayed message.
+  const fromDate = new Date(base - 3600e3);
+  const tail = key && `/${key.split('/').pop()}]`;
+  const numbered = tail && (want ? sel : rootMsg).subject.includes(tail);
+  const all = await query(
+    series,
+    numbered
+      ? { subject: tail, fromDate }
+      : rootMsg
+        ? { author: rootMsg.author, fromDate }
+        : { fromDate, toDate: new Date(base + 86400e3) },
+  );
+  const sent = m =>
+    rootMsg
+      ? m.author.toLowerCase().includes(rootMsg.author.toLowerCase())
+      : new Date(m.date).getTime() <= base + 86400e3;
+  const found = all.filter(m => key && seriesKey(m.subject) === key && sent(m));
   // Then keep what is threaded under the root (References/In-Reply-To), as b4
   // does: another series with the same subject prefix is left out
   const full = await fetchFull(found);
@@ -173,7 +184,7 @@ async function findSeries(sel) {
       byNum.set(n, { msg: m, n, total: +(PATCH_RE.exec(m.subject)[3] || 1) });
   }
   const patches = [...byNum.values()].sort((a, b) => a.n - b.n);
-  return Object.assign(series, { root, key, base, patches });
+  return Object.assign(series, { root, key, base, patches, all: numbered && all });
 }
 
 // Fill p.replies (with r.parent, the In-Reply-To) and p.tags for each patch
@@ -181,32 +192,40 @@ async function loadReplies(series) {
   // A reply refers to the root or to a patch; some mailers only set
   // In-Reply-To, so any of them will do
   const thread = new Set([series.root, ...series.patches.map(p => p.msg.headerMessageId)]);
-  await Promise.all(
-    series.patches.map(async p => {
-      // A reply has the subject of the patch it answers
-      const found = (
-        await query(series, {
-          subject: p.msg.subject,
-          fromDate: new Date(series.base - 3600e3),
-        })
+  // A reply has the subject of the patch it answers: in the search of
+  // findSeries, or for a patch without a number, one of its subject
+  const subjects = series.patches.map(p => p.msg.subject.toLowerCase());
+  const all =
+    series.all ||
+    (await query(series, {
+      subject: series.patches[0].msg.subject,
+      fromDate: new Date(series.base - 3600e3),
+    }));
+  const lower = all.map(r => r.subject.toLowerCase());
+  const found = series.patches.map((p, i) =>
+    all
+      .filter(
+        (r, j) =>
+          r.headerMessageId !== p.msg.headerMessageId &&
+          lower[j].includes(subjects[i]) &&
+          seriesKey(r.subject) === series.key,
       )
-        .filter(
-          r => r.headerMessageId !== p.msg.headerMessageId && seriesKey(r.subject) === series.key,
-        )
-        .sort((a, b) => new Date(a.date) - new Date(b.date));
-      const full = await fetchFull(found);
-      p.replies = [];
-      p.tags = [];
-      // A message with the same subject in another thread is not a reply
-      found.forEach((r, i) => {
-        const { parents, tags } = full[i];
-        if (!parents.some(id => thread.has(id))) return;
-        r.parent = parents[parents.length - 1];
-        p.replies.push(r);
-        p.tags.push(...tags);
-      });
-    }),
+      .sort((a, b) => new Date(a.date) - new Date(b.date)),
   );
+  const full = await fetchFull(found.flat());
+  let k = 0;
+  series.patches.forEach((p, i) => {
+    p.replies = [];
+    p.tags = [];
+    // A message with the same subject in another thread is not a reply
+    for (const r of found[i]) {
+      const { parents, tags } = full[k++];
+      if (!parents.some(id => thread.has(id))) continue;
+      r.parent = parents[parents.length - 1];
+      p.replies.push(r);
+      p.tags.push(...tags);
+    }
+  });
 }
 
 // The same series sent as another version, found by the subject and sender

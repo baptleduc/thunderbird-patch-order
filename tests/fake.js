@@ -120,17 +120,26 @@ function fakeMessenger(mails, { settings = {}, displayed, tabType = 'mail' } = {
     date: new Date(m.date),
   }));
   const byHeader = id => msgs.find(m => m.headerMessageId === id);
-  // Two messages a page, so that listAll goes through continueList
+  // messagesPerPage messages a page, or two so that listAll goes through
+  // continueList
   const pages = new Map();
-  const page = all => {
-    const id = all.length > 2 ? `list-${nextId++}` : null;
-    if (id) pages.set(id, all.slice(2));
-    return { id, messages: all.slice(0, 2) };
+  const page = (all, size = 2) => {
+    const id = all.length > size ? `list-${nextId++}` : null;
+    if (id) pages.set(id, { rest: all.slice(size), size });
+    return { id, messages: all.slice(0, size) };
   };
   const has = (field, part) => field.toLowerCase().includes(part.toLowerCase());
   const store = { ...settings };
   const session = {};
-  const calls = { selected: [], opened: [], browser: [], queries: [], full: [], session: 0 };
+  const calls = {
+    selected: [],
+    opened: [],
+    browser: [],
+    queries: [],
+    full: [],
+    session: 0,
+    continued: 0,
+  };
   const commandListeners = [];
   const tab = { id: 1, type: tabType };
   const shown = displayed && byHeader(displayed);
@@ -149,12 +158,14 @@ function fakeMessenger(mails, { settings = {}, displayed, tabType = 'mail' } = {
               (!i.fromDate || m.date >= i.fromDate) &&
               (!i.toDate || m.date <= i.toDate),
           ),
+          i.messagesPerPage,
         );
       },
       async continueList(id) {
-        const rest = pages.get(id);
+        calls.continued++;
+        const { rest, size } = pages.get(id);
         pages.delete(id);
-        return page(rest);
+        return page(rest, size);
       },
       async getFull(id) {
         const m = msgs.find(x => x.id === id);
